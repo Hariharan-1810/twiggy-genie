@@ -226,7 +226,7 @@ def test_deleting_a_user_removes_everything_they_own(db: Session) -> None:
     order = make_order(db, user)
     add(
         db,
-        ApiToken(user_id=user.id, token_hash="t"),
+        ApiToken(user_id=user.id, token_hash="t", kind="mcp"),
         Cart(user_id=user.id, restaurant_id="R001"),
         CartItem(user_id=user.id, dish_id="D0001", quantity=1),
         order,

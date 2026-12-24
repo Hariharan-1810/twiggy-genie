@@ -26,6 +26,7 @@ if make_url(TEST_DATABASE_URL).host not in ("127.0.0.1", "localhost"):
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 
 from app.db import get_engine  # noqa: E402  (must come after DATABASE_URL is set)
+from app.rate_limit import limiter  # noqa: E402
 
 
 def alembic_config(connection: Connection) -> Config:
@@ -33,6 +34,12 @@ def alembic_config(connection: Connection) -> Config:
     config = Config(toml_file=ROOT / "pyproject.toml")
     config.attributes["connection"] = connection
     return config
+
+
+@pytest.fixture(autouse=True)
+def fresh_rate_limits() -> None:
+    """Every test starts with nothing counted against it."""
+    limiter.counts.clear()
 
 
 @pytest.fixture(scope="session")

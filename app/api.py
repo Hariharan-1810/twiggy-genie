@@ -1,0 +1,160 @@
+"""The web API for accounts. The rules live in app/accounts.py; this is only the doorway."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import AfterValidator, BaseModel, EmailStr, Field
+from sqlalchemy.orm import Session
+
+from app import accounts
+from app.db import get_session
+from app.models import ApiToken, Profile, User
+from app.profile import EvalProfile, ProfileInput, refuse_unstorable
+from app.rate_limit import limit
+
+COOKIE = "genie_session"
+
+router = APIRouter(prefix="/api")
+
+SessionDep = Annotated[Session, Depends(get_session)]
+Email = Annotated[EmailStr, AfterValidator(str.lower)]
+# The upper limit stops someone sending a huge password to keep the server busy.
+Password = Annotated[str, AfterValidator(refuse_unstorable), Field(max_length=128)]
+
+
+class SignUp(ProfileInput):
+    email: Email
+    password: Annotated[Password, Field(min_length=8)]
+
+
+class LogIn(BaseModel):
+    email: Email
+    password: Password
+
+
+class ProfileOut(BaseModel):
+    email: str | None  # the contest's test users have none
+    diet: str
+    allergens: list[str]
+    city: str
+    address: str
+    budget: int
+
+
+class TokenOut(BaseModel):
+    token: str
+
+
+# --- Who is calling? ---
+
+
+def signed_in(
+    session: SessionDep,
+    header: Annotated[
+        HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))
+    ] = None,
+    cookie: Annotated[str | None, Cookie(alias=COOKIE, include_in_schema=False)] = None,
+) -> ApiToken:
+    """Any working key, from the Authorization header or the login cookie."""
+    key = header.credentials if header else cookie
+    found = accounts.find_key(session, key) if key else None
+    if found is None:
+        raise HTTPException(401, "Please log in.", headers={"WWW-Authenticate": "Bearer"})
+    return found
+
+
+SignedIn = Annotated[ApiToken, Depends(signed_in)]
+
+
+def signed_in_on_the_website(caller: SignedIn) -> ApiToken:
+    """Refuse AI assistants, so a tricked one can't remove an allergy or make more keys."""
+    if caller.kind != "web":
+        raise HTTPException(403, "Only you can do this, after logging in on the website.")
+    return caller
+
+
+WebUser = Annotated[ApiToken, Depends(signed_in_on_the_website)]
+
+
+# --- Routes ---
+
+
+@router.post("/signup", status_code=201, dependencies=[limit("signup", 10)])
+def sign_up(body: SignUp, session: SessionDep, response: Response) -> ProfileOut:
+    try:
+        user = accounts.sign_up(session, body.email, body.password, body)
+    except accounts.EmailTaken:
+        raise HTTPException(409, "This email already has an account. Please log in.") from None
+    return _log_in(session, user, response)
+
+
+@router.post("/login", dependencies=[limit("login", 10)])
+def log_in(body: LogIn, session: SessionDep, response: Response) -> ProfileOut:
+    user = accounts.check_password(session, body.email, body.password)
+    if user is None:
+        raise HTTPException(401, "Wrong email or password.")
+    return _log_in(session, user, response)
+
+
+@router.post("/logout", status_code=204)
+def log_out(caller: WebUser, session: SessionDep, response: Response) -> None:
+    accounts.cancel_key(session, caller.id)
+    session.commit()
+    response.delete_cookie(COOKIE, httponly=True, secure=True, samesite="strict")
+
+
+@router.get("/profile")
+def read_profile(caller: SignedIn, session: SessionDep) -> ProfileOut:
+    return _profile(session, session.get_one(User, caller.user_id))
+
+
+@router.put("/profile")
+def change_profile(body: ProfileInput, caller: WebUser, session: SessionDep) -> ProfileOut:
+    accounts.save_profile(session, caller.user_id, body)
+    session.commit()
+    return _profile(session, session.get_one(User, caller.user_id))
+
+
+@router.post("/mcp-token")
+def create_mcp_token(caller: WebUser, session: SessionDep) -> TokenOut:
+    """Make a key for an AI assistant. It is shown once and cancels the previous one."""
+    token = accounts.create_key(session, caller.user_id, "mcp")
+    session.commit()
+    return TokenOut(token=token)
+
+
+# Generous, because the contest's tests may create many users at once.
+@router.post("/eval/token", dependencies=[limit("eval_token", 60)])
+def create_eval_token(body: EvalProfile, session: SessionDep) -> TokenOut:
+    """Create a fresh test user with this profile and return their MCP bearer token."""
+    user = accounts.create_eval_user(session, body)
+    token = accounts.create_key(session, user.id, "mcp")
+    session.commit()
+    return TokenOut(token=token)
+
+
+def _log_in(session: Session, user: User, response: Response) -> ProfileOut:
+    key = accounts.create_key(session, user.id, "web")
+    session.commit()
+    response.set_cookie(
+        COOKIE,
+        key,
+        max_age=int(accounts.LOGIN_LASTS.total_seconds()),
+        httponly=True,  # page scripts can't read it
+        secure=True,  # https only
+        samesite="strict",  # other websites can't use it
+    )
+    return _profile(session, user)
+
+
+def _profile(session: Session, user: User) -> ProfileOut:
+    profile = session.get_one(Profile, user.id)
+    return ProfileOut(
+        email=user.email,
+        diet=profile.diet,
+        allergens=profile.allergens,
+        city=profile.city,
+        address=profile.address,
+        budget=profile.budget_rupees,
+    )

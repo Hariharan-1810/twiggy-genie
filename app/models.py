@@ -28,6 +28,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 Allergen = Literal["dairy", "egg", "gluten", "peanut", "shellfish", "soy", "tree_nut"]
 VegType = Literal["veg", "egg", "nonveg"]
 Diet = Literal["veg", "jain", "eggetarian", "nonveg"]
+KeyKind = Literal["web", "mcp"]
 
 
 def _sql_list(allowed: Any) -> str:
@@ -142,15 +143,20 @@ class Profile(Base):
 
 
 class ApiToken(Base):
-    """A key for the MCP server. Only its hash is stored, like a password."""
+    """A key that says who is calling. Only its hash is stored, like a password.
+
+    "web" is a browser login. "mcp" is given to an AI assistant and can do less.
+    """
 
     __tablename__ = "api_tokens"
+    __table_args__ = (CheckConstraint(f"kind in ({_sql_list(KeyKind)})", name="kind_known"),)
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     token_hash: Mapped[str] = mapped_column(unique=True)
+    kind: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     revoked_at: Mapped[datetime | None]
 

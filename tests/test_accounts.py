@@ -1,0 +1,333 @@
+"""Sign up, log in, profile and keys, tested through the real web API."""
+
+import json
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, delete, func, select, update
+from sqlalchemy.orm import Session
+
+from app.accounts import create_eval_user, create_key, find_key
+from app.db import get_session
+from app.main import app
+from app.models import ApiToken, Profile, User
+from app.profile import EvalProfile
+
+PASSWORD = "correct horse battery"
+SIGN_UP: dict[str, Any] = {
+    "email": "Asha@Example.com",
+    "password": PASSWORD,
+    "diet": "veg",
+    "allergens": ["Groundnuts"],
+    "city": "Bengaluru",
+    "address": "12 MG Road",
+    "budget": 400,
+}
+PROFILE = {
+    "email": "asha@example.com",
+    "diet": "veg",
+    "allergens": ["peanut"],
+    "city": "Bengaluru",
+    "address": "12 MG Road",
+    "budget": 400,
+}
+EVAL = {"diet": "jain", "allergens": ["peanut"], "city": "Pune", "budget": 500}
+
+
+@pytest.fixture
+def api(db: Session) -> Iterator[None]:
+    """The app, using the test's own database session."""
+    app.dependency_overrides[get_session] = lambda: db
+    yield
+    app.dependency_overrides.clear()
+
+
+def browser() -> TestClient:
+    # https, because the login cookie is never sent over plain http.
+    return TestClient(app, base_url="https://testserver")
+
+
+@pytest.fixture
+def client(api: None) -> TestClient:
+    return browser()
+
+
+@pytest.fixture
+def asha(client: TestClient) -> TestClient:
+    """A browser that has just signed up as Asha."""
+    assert client.post("/api/signup", json=SIGN_UP).status_code == 201
+    return client
+
+
+def bearer(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+# --- Sign up ---
+
+
+def test_sign_up_creates_the_account_and_logs_in(client: TestClient) -> None:
+    response = client.post("/api/signup", json=SIGN_UP)
+
+    assert response.status_code == 201
+    assert response.json() == PROFILE
+    assert client.get("/api/profile").json() == PROFILE
+
+
+def test_the_password_and_the_login_key_are_never_stored_readable(
+    asha: TestClient, db: Session
+) -> None:
+    user = db.scalars(select(User)).one()
+    key = db.scalars(select(ApiToken)).one()
+
+    assert user.password_hash is not None
+    assert user.password_hash.startswith("$argon2id$")
+    assert PASSWORD not in user.password_hash
+    assert key.token_hash != asha.cookies["genie_session"]
+
+
+def test_the_login_cookie_is_out_of_reach_of_scripts_and_other_sites(client: TestClient) -> None:
+    cookie = client.post("/api/signup", json=SIGN_UP).headers["set-cookie"].lower()
+
+    assert "httponly" in cookie
+    assert "secure" in cookie
+    assert "samesite=strict" in cookie
+
+
+def test_an_email_can_only_sign_up_once(asha: TestClient, db: Session) -> None:
+    response = browser().post("/api/signup", json=SIGN_UP | {"email": "ASHA@example.com"})
+
+    assert response.status_code == 409
+    assert "set-cookie" not in response.headers
+    assert len(db.scalars(select(User)).all()) == 1
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("email", "not-an-email"),
+        ("password", "short"),
+        ("password", "x" * 129),
+        ("password", "broken \ud800 text"),
+        ("allergens", ["mustard"]),
+        ("city", "Kolkata"),
+    ],
+)
+def test_a_bad_sign_up_is_refused_and_says_which_field(
+    client: TestClient, db: Session, field: str, value: Any
+) -> None:
+    # Python's own encoder, because the test client refuses to send broken Unicode.
+    body = json.dumps(SIGN_UP | {field: value})
+    response = client.post(
+        "/api/signup", content=body, headers={"Content-Type": "application/json"}
+    )
+
+    assert response.status_code == 422
+    assert [problem["field"] for problem in response.json()["detail"]] == [field]
+    assert db.scalars(select(User)).all() == []
+
+
+def test_errors_never_repeat_what_was_typed(client: TestClient) -> None:
+    response = client.post("/api/signup", json=SIGN_UP | {"password": "hunter2"})
+
+    assert response.status_code == 422
+    assert "hunter2" not in response.text
+
+
+# --- Log in and out ---
+
+
+def test_log_in_works_from_another_browser(asha: TestClient) -> None:
+    other = browser()
+
+    response = other.post("/api/login", json={"email": "asha@EXAMPLE.com", "password": PASSWORD})
+
+    assert response.status_code == 200
+    assert response.json() == PROFILE
+    assert other.get("/api/profile").json() == PROFILE
+
+
+def test_a_wrong_password_and_an_unknown_email_get_the_same_answer(asha: TestClient) -> None:
+    wrong = browser().post("/api/login", json={"email": "asha@example.com", "password": "nope"})
+    unknown = browser().post("/api/login", json={"email": "x@example.com", "password": "nope"})
+
+    assert wrong.status_code == unknown.status_code == 401
+    assert wrong.json() == unknown.json()
+    assert "set-cookie" not in wrong.headers
+
+
+def test_logging_out_cancels_the_key_itself(asha: TestClient) -> None:
+    stolen = asha.cookies["genie_session"]
+
+    assert asha.post("/api/logout").status_code == 204
+
+    assert "genie_session" not in asha.cookies
+    assert browser().get("/api/profile", headers=bearer(stolen)).status_code == 401
+
+
+def test_a_login_ends_after_30_days(asha: TestClient, db: Session) -> None:
+    day = timedelta(days=1)
+    db.execute(update(ApiToken).values(created_at=datetime.now(UTC) - 29 * day))
+    assert asha.get("/api/profile").status_code == 200
+
+    db.execute(update(ApiToken).values(created_at=datetime.now(UTC) - 31 * day))
+    assert asha.get("/api/profile").status_code == 401
+
+
+# --- Profile ---
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [{}, bearer("made-up"), {"Authorization": "Bearer "}, {"Authorization": "Basic abc"}],
+)
+def test_the_profile_needs_a_valid_key(client: TestClient, headers: dict[str, str]) -> None:
+    assert client.get("/api/profile", headers=headers).status_code == 401
+
+
+def test_a_profile_can_be_changed(asha: TestClient, db: Session) -> None:
+    new = {
+        "diet": "nonveg",
+        "allergens": ["egg", "soy"],
+        "city": "Pune",
+        "address": "1 FC Road",
+        "budget": 900,
+    }
+
+    response = asha.put("/api/profile", json=new)
+
+    assert response.status_code == 200
+    assert asha.get("/api/profile").json() == new | {"email": "asha@example.com"}
+    # The map point moves with the city, or delivery times would be wrong.
+    assert db.scalars(select(Profile.lat)).one() == 18.5204
+
+
+def test_a_bad_change_leaves_the_profile_alone(asha: TestClient) -> None:
+    changed = {k: v for k, v in PROFILE.items() if k != "email"} | {"allergens": ["mustard"]}
+
+    assert asha.put("/api/profile", json=changed).status_code == 422
+    assert asha.get("/api/profile").json() == PROFILE
+
+
+def test_one_user_never_sees_or_changes_another(asha: TestClient) -> None:
+    ravi = browser()
+    ravi.post("/api/signup", json=SIGN_UP | {"email": "ravi@example.com", "allergens": []})
+    ravi.put("/api/profile", json=SIGN_UP | {"allergens": ["egg"]})
+
+    assert ravi.get("/api/profile").json()["email"] == "ravi@example.com"
+    assert asha.get("/api/profile").json() == PROFILE
+
+
+# --- Keys for AI assistants ---
+
+
+def test_an_mcp_key_identifies_its_owner(asha: TestClient) -> None:
+    token = asha.post("/api/mcp-token").json()["token"]
+
+    assert browser().get("/api/profile", headers=bearer(token)).json() == PROFILE
+
+
+def test_an_mcp_key_cannot_change_the_profile_or_make_keys(asha: TestClient) -> None:
+    # An assistant that was tricked must not be able to remove an allergy.
+    token = asha.post("/api/mcp-token").json()["token"]
+    assistant = browser()
+    safe = {k: v for k, v in PROFILE.items() if k != "email"} | {"allergens": []}
+
+    assert assistant.put("/api/profile", json=safe, headers=bearer(token)).status_code == 403
+    assert assistant.post("/api/mcp-token", headers=bearer(token)).status_code == 403
+    assistant.cookies.set("genie_session", token)
+    assert assistant.put("/api/profile", json=safe).status_code == 403
+    assert asha.get("/api/profile").json() == PROFILE
+
+
+def test_a_new_mcp_key_cancels_the_old_one_but_not_the_login(asha: TestClient) -> None:
+    old = asha.post("/api/mcp-token").json()["token"]
+    new = asha.post("/api/mcp-token").json()["token"]
+
+    assert browser().get("/api/profile", headers=bearer(old)).status_code == 401
+    assert browser().get("/api/profile", headers=bearer(new)).status_code == 200
+    assert asha.get("/api/profile").status_code == 200
+
+
+def test_an_mcp_key_does_not_expire(asha: TestClient, db: Session) -> None:
+    token = asha.post("/api/mcp-token").json()["token"]
+    db.execute(update(ApiToken).values(created_at=datetime.now(UTC) - timedelta(days=60)))
+
+    assert find_key(db, token) is not None
+
+
+def test_making_keys_at_the_same_moment_leaves_only_one_working(migrated_engine: Engine) -> None:
+    # Needs real, separate connections, so this test saves its rows and cleans up itself.
+    with Session(migrated_engine) as session:
+        user_id = create_eval_user(session, EvalProfile.model_validate(EVAL)).id
+        session.commit()
+
+    def make_key(_: int) -> None:
+        with Session(migrated_engine) as session:
+            create_key(session, user_id, "mcp")
+            session.commit()
+
+    try:
+        with ThreadPoolExecutor(8) as pool:
+            list(pool.map(make_key, range(24)))
+        with Session(migrated_engine) as session:
+            working = select(func.count()).where(
+                ApiToken.user_id == user_id, ApiToken.revoked_at.is_(None)
+            )
+            assert session.scalar(working) == 1
+    finally:
+        with Session(migrated_engine) as session:
+            session.execute(delete(User).where(User.id == user_id))
+            session.commit()
+
+
+# --- The contest's test users ---
+
+
+def test_eval_token_has_exactly_the_agreed_shape(client: TestClient) -> None:
+    response = client.post("/api/eval/token", json=EVAL)
+
+    assert response.status_code == 200
+    assert list(response.json()) == ["token"]
+    assert "set-cookie" not in response.headers
+
+
+def test_an_eval_token_belongs_to_a_user_with_that_profile(client: TestClient) -> None:
+    token = client.post("/api/eval/token", json=EVAL).json()["token"]
+
+    assert client.get("/api/profile", headers=bearer(token)).json() == EVAL | {
+        "email": None,
+        "address": "City centre, Pune",
+    }
+
+
+def test_every_eval_token_is_a_fresh_user(client: TestClient, db: Session) -> None:
+    first = client.post("/api/eval/token", json=EVAL).json()["token"]
+    second = client.post("/api/eval/token", json=EVAL).json()["token"]
+
+    owners = {key.user_id for t in (first, second) if (key := find_key(db, t))}
+    assert len(owners) == 2
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{}, [], EVAL | {"allergens": None}, EVAL | {"diet": "vegan"}, EVAL | {"budget": 10**12}],
+)
+def test_a_bad_eval_profile_is_refused(client: TestClient, db: Session, body: Any) -> None:
+    assert client.post("/api/eval/token", json=body).status_code == 422
+    assert db.scalars(select(User)).all() == []
+
+
+def test_old_test_users_are_deleted_but_real_users_never_are(asha: TestClient, db: Session) -> None:
+    old = asha.post("/api/eval/token", json=EVAL).json()["token"]
+    db.execute(update(User).values(created_at=datetime.now(UTC) - timedelta(days=3)))
+    recent = asha.post("/api/eval/token", json=EVAL).json()["token"]
+    asha.post("/api/eval/token", json=EVAL)
+
+    assert find_key(db, old) is None
+    assert find_key(db, recent) is not None
+    assert asha.get("/api/profile").json() == PROFILE
