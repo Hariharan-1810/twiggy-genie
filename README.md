@@ -52,8 +52,18 @@ It returns `{"token": "..."}`. Send it as `Authorization: Bearer <token>`.
 - **An allergen we can't check is refused, not ignored.** Everyday words work: "groundnut" means peanut, and "nuts" means both peanut and tree nut. For "mustard" you get an error, because the dataset can't tell us which dishes contain it.
 - **An AI assistant's key can't change the profile**, so a tricked assistant can't remove an allergy.
 - Passwords are stored as Argon2 hashes and keys as SHA-256 hashes, never readable.
-- **Travel time is measured from the city centre.** We don't turn addresses into map points.
 - One visitor can sign up or log in 10 times a minute, and make 60 test tokens a minute. Test users are deleted after 2 days.
+
+## Search and menus
+
+| Call | What it does |
+|---|---|
+| `GET /api/restaurants` | Finds restaurants in your city. Filters: dish words, cuisine, restaurant name, veg, price, rating, delivery time, spice |
+| `GET /api/restaurants/{id}/menu` | The whole menu, with each dish marked safe or unsafe for you, and why |
+
+- **Search never offers an unsafe dish.** It says how many it left out and why, so an assistant can explain an empty answer.
+- **Delivery time = cooking time + travel time.** Travel is the straight-line distance at 20 km/h, rounded up. It is measured from your city's centre, because we don't turn addresses into map points.
+- A restaurant's name doesn't decide what it cooks ("Biryani Hub" may sell seafood), so food words are matched against dish names only.
 
 ## Checks
 
@@ -76,7 +86,7 @@ GitHub runs the same checks on every push. Render deploys only when they pass.
 | Live skeleton with a health check | Built |
 | Database tables and dataset load | Built |
 | M1 Accounts and profile | API built, pages to come |
-| M2 Commerce API | Not started |
+| M2 Commerce API | Search and menus built, cart and orders to come |
 | M3 MCP server | Not started |
 | M4 Genie agent | Not started |
 | M5 Guardrails | Not started |
@@ -84,8 +94,11 @@ GitHub runs the same checks on every push. Render deploys only when they pass.
 
 ## AI usage log
 
-| Date | Part | How AI was used |
+I planned the project and made the main decisions. Claude Code wrote most of the code and tests, one small module at a time, and I approved each module before the next began.
+
+| Part | My part | AI's part |
 |---|---|---|
-| 24 Dec | Project skeleton | Claude Code wrote the setup, health check, Dockerfile and CI, with tests. |
-| 24 Dec | Database and data | Claude Code wrote the tables, description cleaner and seed script, with tests. |
-| 24 Dec | Accounts and keys | Claude Code wrote sign up, login, profile, keys and rate limits, with tests. |
+| Setup and hosting | Chose Python and FastAPI, set up Render and Neon | Project skeleton, Docker, CI |
+| Data | Decided that only `is_open` closes a restaurant | Tables, description cleaner, data load |
+| Accounts | Approved one key system, and refusing unknown allergens | Sign up, login, keys, limits |
+| Search and menus | Approved the scope | Search, delivery time, diet and allergen check |

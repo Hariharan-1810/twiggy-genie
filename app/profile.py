@@ -64,7 +64,7 @@ def _simplify(word: Any) -> str:
     return re.sub(r"[\s_-]+", " ", word).strip().lower() if isinstance(word, str) else ""
 
 
-def _translate_with(words: dict[str, str]) -> BeforeValidator:
+def translate_with(words: dict[str, str]) -> BeforeValidator:
     # An unknown word is passed on unchanged, and the Literal type then refuses it.
     return BeforeValidator(lambda typed: words.get(_simplify(typed), typed))
 
@@ -98,10 +98,10 @@ def _one_line(text: str) -> str:
 
 
 class _Preferences(BaseModel):
-    diet: Annotated[Diet, _translate_with(_DIET_WORDS)]
+    diet: Annotated[Diet, translate_with(_DIET_WORDS)]
     # Required on purpose: "not given" must never be read as "no allergies".
     allergens: Annotated[list[Allergen], BeforeValidator(_translate_allergens)]
-    city: Annotated[City, _translate_with(_CITY_WORDS)]
+    city: Annotated[City, translate_with(_CITY_WORDS)]
 
 
 class ProfileInput(_Preferences):

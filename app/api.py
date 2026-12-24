@@ -1,13 +1,14 @@
-"""The web API for accounts. The rules live in app/accounts.py; this is only the doorway."""
+"""The web API. The rules live in the other files; this is only the doorway."""
 
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import AfterValidator, BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 
-from app import accounts
+from app import accounts, catalogue
+from app.catalogue import Menu, NotFound, SearchFilters, SearchResult
 from app.db import get_session
 from app.models import ApiToken, Profile, User
 from app.profile import EvalProfile, ProfileInput, refuse_unstorable
@@ -132,6 +133,23 @@ def create_eval_token(body: EvalProfile, session: SessionDep) -> TokenOut:
     token = accounts.create_key(session, user.id, "mcp")
     session.commit()
     return TokenOut(token=token)
+
+
+@router.get("/restaurants")
+def search_restaurants(
+    filters: Annotated[SearchFilters, Query()], caller: SignedIn, session: SessionDep
+) -> SearchResult:
+    person = session.get_one(Profile, caller.user_id)
+    return catalogue.search_restaurants(session, person, filters)
+
+
+@router.get("/restaurants/{restaurant_id}/menu")
+def get_menu(restaurant_id: str, caller: SignedIn, session: SessionDep) -> Menu:
+    person = session.get_one(Profile, caller.user_id)
+    try:
+        return catalogue.get_menu(session, person, restaurant_id)
+    except NotFound as error:
+        raise HTTPException(404, str(error)) from None
 
 
 def _log_in(session: Session, user: User, response: Response) -> ProfileOut:
