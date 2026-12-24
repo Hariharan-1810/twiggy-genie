@@ -204,6 +204,8 @@ class OrderConfirmation(Base):
     total_rupees: Mapped[int]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     expires_at: Mapped[datetime]
+    # True when the user was asked again, because the order is big or over their budget.
+    asked_twice: Mapped[bool] = mapped_column(default=False, server_default=false())
     used_at: Mapped[datetime | None]
 
 

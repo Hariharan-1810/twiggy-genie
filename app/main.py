@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 
 from app.api import router
 from app.config import Settings, get_settings
+from app.errors import NotFound, Refused
 
 app = FastAPI(title="Twiggy Genie")
 app.include_router(router)
@@ -27,6 +28,16 @@ def explain_bad_input(request: Request, error: RequestValidationError) -> JSONRe
         for problem in error.errors()
     ]
     return JSONResponse({"detail": problems}, status_code=422)
+
+
+@app.exception_handler(NotFound)
+def not_found(request: Request, error: NotFound) -> JSONResponse:
+    return JSONResponse({"detail": str(error)}, status_code=404)
+
+
+@app.exception_handler(Refused)
+def refused(request: Request, error: Refused) -> JSONResponse:
+    return JSONResponse({"detail": str(error)}, status_code=409)
 
 
 @app.api_route("/healthz", methods=["GET", "HEAD"], include_in_schema=False)

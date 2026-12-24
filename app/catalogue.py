@@ -7,7 +7,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.db import find
 from app.delivery import travel_minutes
+from app.errors import NotFound
 from app.models import Dish, Profile, Restaurant
 from app.profile import translate_with
 from app.safety import why_not_safe
@@ -26,10 +28,6 @@ Cuisine = Literal[
 # Short answers, so an AI assistant isn't flooded. The totals say how many there were.
 MAX_RESTAURANTS = 10
 MAX_DISHES_EACH = 5
-
-
-class NotFound(Exception):
-    """The thing asked for doesn't exist. The message is safe to show."""
 
 
 class SearchFilters(BaseModel):
@@ -157,9 +155,9 @@ def search_restaurants(session: Session, person: Profile, filters: SearchFilters
 
 def get_menu(session: Session, person: Profile, restaurant_id: str) -> Menu:
     """The whole menu. Unsafe dishes stay visible, marked with the reason."""
-    place = session.get(Restaurant, restaurant_id)
+    place = find(session, Restaurant, restaurant_id)
     if place is None:
-        raise NotFound(f"There is no restaurant {restaurant_id!r}.")
+        raise NotFound(f"There is no restaurant {restaurant_id[:40]!r}.")
     dishes = session.scalars(select(Dish).where(Dish.restaurant_id == place.id).order_by(Dish.id))
     menu = []
     for dish in dishes:

@@ -65,6 +65,25 @@ It returns `{"token": "..."}`. Send it as `Authorization: Bearer <token>`.
 - **Delivery time = cooking time + travel time.** Travel is the straight-line distance at 20 km/h, rounded up. It is measured from your city's centre, because we don't turn addresses into map points.
 - A restaurant's name doesn't decide what it cooks ("Biryani Hub" may sell seafood), so food words are matched against dish names only.
 
+## Cart and orders
+
+| Call | What it does |
+|---|---|
+| `GET /api/cart`, `POST /api/cart` | Shows the cart, or sets how many of a dish are in it (0 removes it) |
+| `POST /api/orders/preview` | Shows the final cart and returns a confirmation id |
+| `POST /api/orders` | Places the order. Needs that confirmation id |
+| `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel` | Tracks or cancels an order |
+
+**The safety rules are in the code, not in a prompt**, so they hold for any AI that calls us:
+
+- **No unsafe food.** Allergens, diet, closed restaurants and other cities are checked when adding, when previewing, and again when ordering.
+- **No order without a preview.** A confirmation id is random, belongs to one user and one exact cart, lasts 10 minutes and works once. If the cart, a price, the city or the address changes, it stops working.
+- **Big orders are asked twice.** Above ₹2,000, or over the user's own budget, `place_order` doesn't order. It returns a second confirmation id, and only that one works.
+- **One restaurant per order.** Adding from a second one is refused, unless `replace_cart` is set to start over.
+- **The total is the sum of the dishes.** There are no other fees.
+
+**Order status** is worked out from the clock: PLACED, ACCEPTED after 20 seconds, PREPARING after 1 minute, OUT_FOR_DELIVERY when the cooking time is over, then DELIVERED after the travel time. An order can be cancelled until it is out for delivery. `ORDER_SPEED` makes this faster for a demo.
+
 ## Checks
 
 The tests use a throwaway database in Docker, never your real one.
@@ -86,10 +105,10 @@ GitHub runs the same checks on every push. Render deploys only when they pass.
 | Live skeleton with a health check | Built |
 | Database tables and dataset load | Built |
 | M1 Accounts and profile | API built, pages to come |
-| M2 Commerce API | Search and menus built, cart and orders to come |
+| M2 Commerce API | Built |
 | M3 MCP server | Not started |
 | M4 Genie agent | Not started |
-| M5 Guardrails | Not started |
+| M5 Guardrails | Built in the API, to be tested over MCP |
 | M6 Evals | Not started |
 
 ## AI usage log
@@ -102,3 +121,4 @@ I planned the project and made the main decisions. Claude Code wrote most of the
 | Data | Decided that only `is_open` closes a restaurant | Tables, description cleaner, data load |
 | Accounts | Approved one key system, and refusing unknown allergens | Sign up, login, keys, limits |
 | Search and menus | Approved the scope | Search, delivery time, diet and allergen check |
+| Cart and orders | Decided that a used confirmation names its order, and that going over budget asks twice | Cart, confirmation, orders, status from the clock |

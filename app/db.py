@@ -7,6 +7,7 @@ from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.models import Base
 
 
 @lru_cache
@@ -24,3 +25,13 @@ def get_session() -> Iterator[Session]:
     """Give one request its own session. Anything not committed is undone at the end."""
     with Session(get_engine()) as session:
         yield session
+
+
+def find[Row: Base](session: Session, table: type[Row], row_id: str) -> Row | None:
+    """Look up a row by an id that came from outside.
+
+    Ours are plain text. Anything else can't exist, and some of it would crash the driver.
+    """
+    if len(row_id) > 100 or not (row_id.isascii() and row_id.isprintable()):
+        return None
+    return session.get(table, row_id)

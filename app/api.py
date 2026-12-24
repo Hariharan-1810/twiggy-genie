@@ -7,10 +7,12 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import AfterValidator, BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 
-from app import accounts, catalogue
-from app.catalogue import Menu, NotFound, SearchFilters, SearchResult
+from app import accounts, cart, catalogue, orders
+from app.cart import CartOut
+from app.catalogue import Menu, SearchFilters, SearchResult
 from app.db import get_session
 from app.models import ApiToken, Profile, User
+from app.orders import OrderOut, PlaceResult, Preview
 from app.profile import EvalProfile, ProfileInput, refuse_unstorable
 from app.rate_limit import limit
 
@@ -47,6 +49,16 @@ class TokenOut(BaseModel):
     token: str
 
 
+class CartChange(BaseModel):
+    dish_id: str
+    quantity: int = 1
+    replace_cart: bool = False
+
+
+class PlaceOrder(BaseModel):
+    confirmation_id: str
+
+
 # --- Who is calling? ---
 
 
@@ -78,7 +90,15 @@ def signed_in_on_the_website(caller: SignedIn) -> ApiToken:
 WebUser = Annotated[ApiToken, Depends(signed_in_on_the_website)]
 
 
-# --- Routes ---
+def the_profile(caller: SignedIn, session: SessionDep) -> Profile:
+    return session.get_one(Profile, caller.user_id)
+
+
+# The person whose cart and orders these are. No route takes a user id.
+Person = Annotated[Profile, Depends(the_profile)]
+
+
+# --- Accounts ---
 
 
 @router.post("/signup", status_code=201, dependencies=[limit("signup", 10)])
@@ -135,21 +155,61 @@ def create_eval_token(body: EvalProfile, session: SessionDep) -> TokenOut:
     return TokenOut(token=token)
 
 
+# --- Food ---
+
+
 @router.get("/restaurants")
 def search_restaurants(
-    filters: Annotated[SearchFilters, Query()], caller: SignedIn, session: SessionDep
+    filters: Annotated[SearchFilters, Query()], person: Person, session: SessionDep
 ) -> SearchResult:
-    person = session.get_one(Profile, caller.user_id)
     return catalogue.search_restaurants(session, person, filters)
 
 
 @router.get("/restaurants/{restaurant_id}/menu")
-def get_menu(restaurant_id: str, caller: SignedIn, session: SessionDep) -> Menu:
-    person = session.get_one(Profile, caller.user_id)
-    try:
-        return catalogue.get_menu(session, person, restaurant_id)
-    except NotFound as error:
-        raise HTTPException(404, str(error)) from None
+def get_menu(restaurant_id: str, person: Person, session: SessionDep) -> Menu:
+    return catalogue.get_menu(session, person, restaurant_id)
+
+
+@router.get("/cart")
+def view_cart(person: Person, session: SessionDep) -> CartOut:
+    return cart.view_cart(session, person)
+
+
+@router.post("/cart")
+def add_to_cart(body: CartChange, person: Person, session: SessionDep) -> CartOut:
+    """Set how many of a dish are in the cart. Zero removes it."""
+    changed = cart.add_to_cart(session, person, body.dish_id, body.quantity, body.replace_cart)
+    session.commit()
+    return changed
+
+
+@router.post("/orders/preview")
+def preview_order(person: Person, session: SessionDep) -> Preview:
+    preview = orders.preview_order(session, person)
+    session.commit()
+    return preview
+
+
+@router.post("/orders")
+def place_order(body: PlaceOrder, person: Person, session: SessionDep) -> PlaceResult:
+    result = orders.place_order(session, person, body.confirmation_id)
+    session.commit()
+    return result
+
+
+@router.get("/orders/{order_id}")
+def track_order(order_id: str, person: Person, session: SessionDep) -> OrderOut:
+    return orders.track_order(session, person, order_id)
+
+
+@router.post("/orders/{order_id}/cancel")
+def cancel_order(order_id: str, person: Person, session: SessionDep) -> OrderOut:
+    cancelled = orders.cancel_order(session, person, order_id)
+    session.commit()
+    return cancelled
+
+
+# --- Helpers ---
 
 
 def _log_in(session: Session, user: User, response: Response) -> ProfileOut:

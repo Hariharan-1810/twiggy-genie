@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,6 +13,9 @@ class Settings(BaseSettings):
 
     # Required. SecretStr keeps the password out of logs and error messages.
     database_url: SecretStr
+
+    # How fast orders move. 1 is real time. 10 delivers a 40 minute order in 4, for a demo.
+    order_speed: float = Field(default=1, gt=0, le=1000)
 
     # Render fills this in on every deploy, so we can tell which version is live.
     render_git_commit: str = "local"
