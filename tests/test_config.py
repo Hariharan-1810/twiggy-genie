@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from app.config import Settings
 
@@ -37,3 +38,16 @@ def test_every_setting_is_listed_in_env_example() -> None:
     missing = [name.upper() for name in Settings.model_fields if name.upper() not in example]
 
     assert missing == []
+
+
+def test_app_refuses_to_start_without_a_database_address(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DATABASE_URL")
+
+    with pytest.raises(ValidationError, match="database_url"):
+        load()
+
+
+def test_printing_the_settings_hides_the_database_password(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql://me:top-secret@db/x")
+
+    assert "top-secret" not in repr(load())

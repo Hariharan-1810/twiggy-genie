@@ -1,0 +1,26 @@
+"""The database connection."""
+
+from collections.abc import Iterator
+from functools import lru_cache
+
+from sqlalchemy import Engine, create_engine
+from sqlalchemy.orm import Session
+
+from app.config import get_settings
+
+
+@lru_cache
+def get_engine() -> Engine:
+    """Create the connection pool once and share it across requests."""
+    return create_engine(
+        get_settings().database_url.get_secret_value(),
+        # Neon closes idle connections when it sleeps. Test each one before using it.
+        pool_pre_ping=True,
+        connect_args={"connect_timeout": 10},
+    )
+
+
+def get_session() -> Iterator[Session]:
+    """Give one request its own session. Anything not committed is undone at the end."""
+    with Session(get_engine()) as session:
+        yield session

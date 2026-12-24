@@ -1,0 +1,14 @@
+# A throwaway Postgres for running the tests on your own machine.
+# Start it with: docker compose up -d --wait
+services:
+  test-db:
+    image: postgres:18
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: twiggy_test
+    ports:
+      - "127.0.0.1:5433:5432" # reachable from this machine only
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "twiggy_test"]
+      interval: 2s
+      retries: 15

@@ -8,3 +8,6 @@ services:
     branch: main
     healthCheckPath: /healthz
     autoDeployTrigger: checksPass # deploy only when the GitHub checks are green
+    envVars:
+      - key: DATABASE_URL
+        sync: false # a secret: typed into the Render dashboard, never stored here
