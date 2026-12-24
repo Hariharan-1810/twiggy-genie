@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Twiggy Genie
+.env.*
+!.env.example
+node_modules/
+# The Python template ignores every lib/ folder; the web app's source needs one
+!web/src/lib/

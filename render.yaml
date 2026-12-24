@@ -1,0 +1,10 @@
+# Tells Render how to run the app.
+services:
+  - type: web
+    name: twiggy-genie
+    runtime: docker
+    plan: free # if left out, Render picks a paid plan
+    region: singapore # closest region to India
+    branch: main
+    healthCheckPath: /healthz
+    autoDeployTrigger: checksPass # deploy only when the GitHub checks are green

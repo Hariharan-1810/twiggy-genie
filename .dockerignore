@@ -1,0 +1,6 @@
+# Only list what the image needs; everything else (secrets, git history) stays out.
+*
+!pyproject.toml
+!uv.lock
+!app
+**/__pycache__
