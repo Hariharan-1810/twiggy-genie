@@ -4,4 +4,7 @@
 !uv.lock
 !app
 !migrations
+!web
+web/node_modules
+web/dist
 **/__pycache__

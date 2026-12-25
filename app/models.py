@@ -11,10 +11,12 @@ from typing import Any, ClassVar, Literal, get_args
 
 from sqlalchemy import (
     ARRAY,
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Identity,
     Index,
     MetaData,
     Text,
@@ -22,6 +24,7 @@ from sqlalchemy import (
     false,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 # The only allowed values. The database rules below are built from the same lists.
@@ -249,3 +252,32 @@ class OrderItem(Base):
     name: Mapped[str]
     price_rupees: Mapped[int]
     quantity: Mapped[int]
+
+
+# --- Genie ---
+
+
+class ChatTurn(Base):
+    """One question and everything Genie did to answer it, in the model's own format."""
+
+    __tablename__ = "chat_turns"
+    __table_args__ = (Index(None, "user_id", "id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    messages: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class ModelCall(Base):
+    """One request to the AI model: what it used and how long it took."""
+
+    __tablename__ = "model_calls"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    model: Mapped[str]
+    input_tokens: Mapped[int]
+    output_tokens: Mapped[int]
+    seconds: Mapped[float]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)

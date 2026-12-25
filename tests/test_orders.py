@@ -413,12 +413,14 @@ def test_a_whole_order_over_the_web(db: Session) -> None:
 
         assert client.post("/api/cart", json={"dish_id": "DOSA"}).json()["total_rupees"] == 100
         assert client.get("/api/cart").json()["total_rupees"] == 100
+        assert client.get("/api/orders/latest").json() is None
         preview = client.post("/api/orders/preview").json()
         placed = client.post("/api/orders", json={"confirmation_id": preview["confirmation_id"]})
         assert placed.json()["order_placed"] is True
 
         order_id = placed.json()["order"]["order_id"]
         assert client.get(f"/api/orders/{order_id}").json()["status"] == "PLACED"
+        assert client.get("/api/orders/latest").json()["order_id"] == order_id
         assert client.post(f"/api/orders/{order_id}/cancel").json()["status"] == "CANCELLED"
         assert client.get("/api/orders/nope").status_code == 404
     finally:
@@ -445,6 +447,7 @@ def test_over_the_web_nobody_reaches_someone_elses_cart_or_order(db: Session) ->
         placed = mine.post("/api/orders", json={"confirmation_id": preview["confirmation_id"]})
         order_id = placed.json()["order"]["order_id"]
         assert theirs.get(f"/api/orders/{order_id}").status_code == 404
+        assert theirs.get("/api/orders/latest").json() is None
         assert theirs.post(f"/api/orders/{order_id}/cancel").status_code == 404
         assert mine.get(f"/api/orders/{order_id}").json()["status"] == "PLACED"
     finally:

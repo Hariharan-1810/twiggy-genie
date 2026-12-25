@@ -11,6 +11,7 @@ from app import accounts, cart, catalogue, orders
 from app.cart import CartOut
 from app.catalogue import Menu, SearchFilters, SearchResult
 from app.db import get_session
+from app.errors import NotFound
 from app.models import ApiToken, Profile, User
 from app.orders import OrderOut, PlaceResult, Preview
 from app.profile import EvalProfile, ProfileInput, refuse_unstorable
@@ -62,15 +63,21 @@ class PlaceOrder(BaseModel):
 # --- Who is calling? ---
 
 
-def signed_in(
-    session: SessionDep,
+def the_key(
     header: Annotated[
         HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))
     ] = None,
     cookie: Annotated[str | None, Cookie(alias=COOKIE, include_in_schema=False)] = None,
-) -> ApiToken:
-    """Any working key, from the Authorization header or the login cookie."""
-    key = header.credentials if header else cookie
+) -> str | None:
+    """The key that was sent, in the Authorization header or the login cookie. Not checked yet."""
+    return header.credentials if header else cookie
+
+
+Key = Annotated[str | None, Depends(the_key)]
+
+
+def signed_in(session: SessionDep, key: Key) -> ApiToken:
+    """Any working key."""
     found = accounts.find_key(session, key) if key else None
     if found is None:
         raise HTTPException(401, "Please log in.", headers={"WWW-Authenticate": "Bearer"})
@@ -195,6 +202,15 @@ def place_order(body: PlaceOrder, person: Person, session: SessionDep) -> PlaceR
     result = orders.place_order(session, person, body.confirmation_id)
     session.commit()
     return result
+
+
+@router.get("/orders/latest")
+def latest_order(person: Person, session: SessionDep) -> OrderOut | None:
+    """For the page beside the chat. Someone who never ordered gets null, not an error."""
+    try:
+        return orders.track_order(session, person)
+    except NotFound:
+        return None
 
 
 @router.get("/orders/{order_id}")

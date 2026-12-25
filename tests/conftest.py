@@ -29,6 +29,8 @@ if make_url(TEST_DATABASE_URL).host not in ("127.0.0.1", "localhost"):
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 # What Render does on the live server, so tests can check that /mcp accepts our address.
 os.environ["RENDER_EXTERNAL_HOSTNAME"] = "twiggy.example"
+# No test may spend our daily Gemini requests. This beats the real key in .env.
+os.environ["GEMINI_API_KEY"] = ""
 
 from app.db import get_engine  # noqa: E402  (must come after DATABASE_URL is set)
 from app.main import app  # noqa: E402

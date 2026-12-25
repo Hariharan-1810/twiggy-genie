@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Request
@@ -11,28 +12,43 @@ from mcp.server.transport_security import RequestBodyLimitMiddleware
 from starlette.routing import Route
 
 from app.api import router
+from app.browser_rules import BrowserRules
 from app.config import Settings, get_settings
 from app.errors import NotFound, Refused
+from app.genie.api import router as genie_router
+from app.genie.model import GeminiModel
 from app.mcp_server import create_mcp_app, mcp
 
 # Real requests are well under 1 KB. Without a limit, one request of 20 MB used more memory
 # than our server has.
 LARGEST_REQUEST = 64 * 1024
 
+# Made by `npm run build` in web/. Without it the API still works, as in the Python tests.
+WEB_PAGES = Path(__file__).parent.parent / "web" / "dist"
+
 mcp_app = create_mcp_app()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
-    """Start the MCP server together with the app, and stop it with the app."""
+    """Start the MCP server and the connection to the AI model with the app, and stop them too."""
+    settings = get_settings()
+    key = settings.gemini_api_key.get_secret_value()
+    model = GeminiModel(key, settings.genie_model) if key else None
+    app.state.genie_model = model
     async with mcp.session_manager.run():
         yield
+    if model:
+        await model.close()
 
 
 app = FastAPI(title="Twiggy Genie", lifespan=lifespan)
 app.add_middleware(RequestBodyLimitMiddleware, max_body_size=LARGEST_REQUEST)
+app.add_middleware(BrowserRules)
 app.include_router(router)
+app.include_router(genie_router)
 app.router.routes.append(Route("/mcp", endpoint=mcp_app))
+app.frontend("/", directory=WEB_PAGES, fallback=None, check_dir=False)
 
 
 @app.exception_handler(RequestValidationError)

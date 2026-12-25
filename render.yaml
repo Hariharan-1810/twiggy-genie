@@ -11,3 +11,5 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false # a secret: typed into the Render dashboard, never stored here
+      - key: GEMINI_API_KEY
+        sync: false # a secret too

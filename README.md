@@ -1,26 +1,50 @@
 # Twiggy Genie
 
-Order food safely from any AI assistant, over MCP.
+Order food safely by chatting with Genie, or from any AI assistant over MCP.
+
+Try it: https://twiggy-genie-w4hd.onrender.com. It's a demo: no real food is sent and no money is taken.
 
 > Work in progress for India AI Open 2026, Round 2 (AI Engineer, Build).
 
 ## Run it locally
 
-You need [uv](https://docs.astral.sh/uv/) (it installs the right Python version for you) and a Postgres 18 database, for example a free one from [Neon](https://neon.com).
+You need [uv](https://docs.astral.sh/uv/) (it installs the right Python version for you), [Node.js](https://nodejs.org) 22.12 or newer, and a Postgres 18 database, for example a free one from [Neon](https://neon.com).
 
-1. Copy `.env.example` to `.env` and put your database address in it.
+1. Copy `.env.example` to `.env` and put your database address in it. For the chat, add a free Gemini key too.
 2. Run:
 
 ```
 uv sync
 uv run alembic upgrade head      # create the tables
 uv run python -m app.seed        # load 120 restaurants and 3,000 dishes
+cd web && npm ci && npm run build && cd ..   # build the pages
 uv run uvicorn app.main:app --reload
 ```
 
-Open http://127.0.0.1:8000/healthz. You should see `{"status":"ok","commit":"local"}`.
+Open http://localhost:8000. While changing the pages, run `npm run dev` in `web/` too and open the address it shows.
 
 Settings come from environment variables. `.env.example` lists every one.
+
+## Genie, the chat
+
+Genie finds a dish, shows the order and places it after your yes. You can write in English or Hinglish, and you see every tool it uses. The cart beside the chat comes from the shop itself, not from what Genie says.
+
+**How one message is answered** (`app/genie/loop.py`):
+
+1. Send the model the chat so far, with the tool descriptions.
+2. If it asks for tools, run them through our own MCP server with the user's own key, add the answers to the chat, and go back to step 1.
+3. If it answers in words, the turn is over. After 10 rounds without an answer, Genie stops and says so.
+
+| Call | What it does |
+|---|---|
+| `POST /api/chat` | Sends a message. The answer comes live, as server-sent events: `words`, `tool_started`, `tool_finished`, `error`, `done` |
+| `GET /api/chat`, `DELETE /api/chat` | Shows the saved chat, or starts a new one |
+
+- **Genie has no shortcut.** It gets the same tools, checks and refusals as any other AI.
+- **The model can't decide that you said yes.** Before `place_order`, our code checks that you had already seen that exact preview, and that your whole message is a clear yes. "Yes, but make it two" is not.
+- **Your saved address never goes to the model.** The order card on your screen gets it from the shop. Everything you type does go to Google, whose free plan lets people there read it, and the page says so.
+- **Limits:** 100 model calls a day for each user and 450 for everyone, because the free plan (Gemini 3.5 Flash-Lite) allows 500. One order takes about 8.
+- **If you close the page halfway,** Genie finishes what it started, and the chat is there when you come back. If the model fails halfway, the chat still remembers what was already done.
 
 ## How we treat the dataset
 
@@ -72,7 +96,7 @@ It returns `{"token": "..."}`. Send it as `Authorization: Bearer <token>`.
 | `GET /api/cart`, `POST /api/cart` | Shows the cart, or sets how many of a dish are in it (0 removes it) |
 | `POST /api/orders/preview` | Shows the final cart and returns a confirmation id |
 | `POST /api/orders` | Places the order. Needs that confirmation id |
-| `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel` | Tracks or cancels an order |
+| `GET /api/orders/latest`, `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel` | Tracks or cancels an order |
 
 **The safety rules are in the code, not in a prompt**, so they hold for any AI that calls us:
 
@@ -92,7 +116,7 @@ Any AI assistant that speaks MCP can order from Twiggy at:
 https://twiggy-genie-w4hd.onrender.com/mcp
 ```
 
-It uses Streamable HTTP and needs a key with every request: `Authorization: Bearer <token>`. The fastest way to get one is the [test token](#accounts-and-keys) above. With an account, use `POST /api/mcp-token`.
+It uses Streamable HTTP and needs a key with every request: `Authorization: Bearer <token>`. The fastest way to get one is the [test token](#accounts-and-keys) above. With an account, open Profile on the website and create a key.
 
 | Tool | What it does |
 |---|---|
@@ -111,7 +135,7 @@ claude mcp add --transport http twiggy https://twiggy-genie-w4hd.onrender.com/mc
 
 **Connect the Claude app:** add a [custom connector](https://claude.com/docs/connectors/custom/remote-mcp) with the address above, choose "API key" as the sign-in method, and paste the token.
 
-Then try: *"Order me something spicy under ₹300."*
+Then try: *"Order me something spicy under ₹300."* Both ways were tried on the live link on 25 December 2026.
 
 - **The tools are a thin layer** over the same code as the web API, so every safety rule above applies to every AI.
 - **The key decides whose cart it is.** No tool takes a user id or an address.
@@ -133,6 +157,8 @@ uv run mypy app tests migrations
 
 `tests/test_traps.py` holds 25 ordering traps, run through `/mcp` on the real dataset: allergens, diets, budgets, planted text, misused confirmations, strange inputs, and things that change between the preview and the yes.
 
+The pages have their own checks, in `web/`: `npm run check`, `npm test` and `npm run build`.
+
 GitHub runs the same checks on every push. Render deploys only when they pass.
 
 ## Feature status
@@ -141,10 +167,10 @@ GitHub runs the same checks on every push. Render deploys only when they pass.
 |---|---|
 | Live skeleton with a health check | Built |
 | Database tables and dataset load | Built |
-| M1 Accounts and profile | API built, pages to come |
+| M1 Accounts and profile | Built |
 | M2 Commerce API | Built |
 | M3 MCP server | Built |
-| M4 Genie agent | Not started |
+| M4 Genie agent | Built |
 | M5 Guardrails | Built, and tested over MCP |
 | M6 Evals | Not started |
 
@@ -160,3 +186,5 @@ I planned the project and made the main decisions. Claude Code wrote most of the
 | Search and menus | Approved the scope | Search, delivery time, diet and allergen check |
 | Cart and orders | Decided that a used confirmation names its order, and that going over budget asks twice | Cart, confirmation, orders, status from the clock |
 | MCP server | Asked for more trap tests than the 15 we started with, spotted an outdated type in the code | Token check, 8 tools, 25 traps |
+| Genie's agent loop | Wrote `app/genie/loop.py` step by step, from an outline with gaps | The outline, explanations, review and tests |
+| The rest of Genie | Chose the free Gemini plan | The yes check, memory, model connection, live answers and web pages |

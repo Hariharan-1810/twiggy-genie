@@ -93,7 +93,7 @@ def refuse_unstorable(text: str) -> str:
     return text
 
 
-def _one_line(text: str) -> str:
+def one_line(text: str) -> str:
     return " ".join(text.split())
 
 
@@ -109,7 +109,7 @@ class ProfileInput(_Preferences):
 
     address: Annotated[
         str,
-        AfterValidator(_one_line),
+        AfterValidator(one_line),
         AfterValidator(refuse_unstorable),
         Field(min_length=1, max_length=300),
     ]

@@ -17,6 +17,13 @@ class Settings(BaseSettings):
     # How fast orders move. 1 is real time. 10 delivers a 40 minute order in 4, for a demo.
     order_speed: float = Field(default=1, gt=0, le=1000)
 
+    # The AI model behind Genie. Without a key, everything works except the chat.
+    gemini_api_key: SecretStr = SecretStr("")
+    genie_model: str = "gemini-3.5-flash-lite"
+    # Requests to the model in 24 hours. The free plan allows 500, and one order takes about 8.
+    genie_calls_per_day: int = Field(default=450, ge=0)
+    genie_calls_per_user_per_day: int = Field(default=100, ge=0)
+
     # Render fills this in on every deploy, so we can tell which version is live.
     render_git_commit: str = "local"
 
