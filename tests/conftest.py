@@ -8,8 +8,11 @@ before the app is imported, keeps every test on the throwaway database.
 import os
 from collections.abc import Iterator
 from pathlib import Path
+from threading import Thread
+from time import sleep
 
 import pytest
+import uvicorn
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import Connection, Engine, text
@@ -24,8 +27,11 @@ TEST_DATABASE_URL = os.environ.get(
 if make_url(TEST_DATABASE_URL).host not in ("127.0.0.1", "localhost"):
     raise RuntimeError("Tests only run against a database on this machine.")
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+# What Render does on the live server, so tests can check that /mcp accepts our address.
+os.environ["RENDER_EXTERNAL_HOSTNAME"] = "twiggy.example"
 
 from app.db import get_engine  # noqa: E402  (must come after DATABASE_URL is set)
+from app.main import app  # noqa: E402
 from app.rate_limit import limiter  # noqa: E402
 
 
@@ -61,3 +67,23 @@ def db(migrated_engine: Engine) -> Iterator[Session]:
         with Session(connection, join_transaction_mode="create_savepoint") as session:
             yield session
         outer.rollback()
+
+
+@pytest.fixture(scope="session")
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+@pytest.fixture(scope="session")
+def server(migrated_engine: Engine) -> Iterator[str]:
+    """The whole app on a real port. One for all tests: the MCP part can start only once."""
+    running = uvicorn.Server(uvicorn.Config(app, port=0, log_level="warning"))
+    thread = Thread(target=running.run)
+    thread.start()
+    while not running.started:
+        sleep(0.05)
+        assert thread.is_alive(), "the server did not start"
+    port = running.servers[0].sockets[0].getsockname()[1]
+    yield f"http://127.0.0.1:{port}"
+    running.should_exit = True
+    thread.join()

@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     # Render fills this in on every deploy, so we can tell which version is live.
     render_git_commit: str = "local"
 
+    # Also filled in by Render: our web address, which /mcp must accept.
+    render_external_hostname: str = ""
+
 
 @lru_cache
 def get_settings() -> Settings:

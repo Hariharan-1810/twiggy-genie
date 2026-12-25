@@ -1,4 +1,4 @@
-"""Limit how often one visitor can call the public routes.
+"""Limit how often one visitor can call the public routes, and one user the MCP tools.
 
 The counts live in memory, which is enough for one server. They reset on a restart.
 """

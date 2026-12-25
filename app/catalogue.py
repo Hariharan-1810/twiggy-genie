@@ -30,29 +30,48 @@ MAX_RESTAURANTS = 10
 MAX_DISHES_EACH = 5
 
 
+# The search filters. The website and the MCP tool both use these, so the rules and
+# labels are the same.
+Query = Annotated[
+    str | None, Field(max_length=100, description="Words in the dish name, like 'paneer biryani'")
+]
+CuisineFilter = Annotated[
+    Cuisine | None,
+    translate_with({name.lower(): name for name in get_args(Cuisine)}),
+    Field(description="The kind of food the restaurant cooks"),
+]
+RestaurantName = Annotated[
+    str | None,
+    Field(
+        max_length=100,
+        description="Only when the user names a restaurant. Names don't tell what it cooks",
+    ),
+]
+VegOnly = Annotated[bool, Field(description="Only vegetarian dishes, for this search")]
+MaxPrice = Annotated[
+    int | None, Field(ge=1, le=1_000_000, description="Highest price of one dish, in rupees")
+]
+MinRating = Annotated[float | None, Field(ge=0, le=5, description="Lowest restaurant rating")]
+MaxEta = Annotated[int | None, Field(ge=1, description="Longest delivery time")]
+MinSpice = Annotated[int | None, Field(ge=1, le=5, description="1 is mild. Spicy means 4 or more")]
+MaxSpice = Annotated[int | None, Field(ge=1, le=5, description="Mild means 2 or less")]
+
+
 class SearchFilters(BaseModel):
     """Every filter is optional. A dish must pass all the ones given."""
 
     # A misspelt filter is refused. Ignoring it would return dishes the user ruled out.
     model_config = ConfigDict(extra="forbid")
 
-    query: str | None = Field(
-        None, max_length=100, description="Words in the dish name, like 'paneer biryani'"
-    )
-    cuisine: Annotated[
-        Cuisine | None, translate_with({name.lower(): name for name in get_args(Cuisine)})
-    ] = Field(None, description="The kind of food the restaurant cooks")
-    restaurant_name: str | None = Field(
-        None,
-        max_length=100,
-        description="Only when the user names a restaurant. Names don't tell what it cooks",
-    )
-    veg_only: bool = Field(False, description="Only vegetarian dishes, for this search")
-    max_price: int | None = Field(None, ge=1, description="Highest price of one dish, in rupees")
-    min_rating: float | None = Field(None, ge=0, le=5, description="Lowest restaurant rating")
-    max_eta_minutes: int | None = Field(None, ge=1, description="Longest delivery time")
-    min_spice: int | None = Field(None, ge=1, le=5, description="1 is mild. Spicy means 4 or more")
-    max_spice: int | None = Field(None, ge=1, le=5, description="Mild means 2 or less")
+    query: Query = None
+    cuisine: CuisineFilter = None
+    restaurant_name: RestaurantName = None
+    veg_only: VegOnly = False
+    max_price: MaxPrice = None
+    min_rating: MinRating = None
+    max_eta_minutes: MaxEta = None
+    min_spice: MinSpice = None
+    max_spice: MaxSpice = None
 
 
 class DishOut(BaseModel):

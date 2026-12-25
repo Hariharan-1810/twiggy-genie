@@ -84,6 +84,41 @@ It returns `{"token": "..."}`. Send it as `Authorization: Bearer <token>`.
 
 **Order status** is worked out from the clock: PLACED, ACCEPTED after 20 seconds, PREPARING after 1 minute, OUT_FOR_DELIVERY when the cooking time is over, then DELIVERED after the travel time. An order can be cancelled until it is out for delivery. `ORDER_SPEED` makes this faster for a demo.
 
+## MCP server
+
+Any AI assistant that speaks MCP can order from Twiggy at:
+
+```
+https://twiggy-genie-w4hd.onrender.com/mcp
+```
+
+It uses Streamable HTTP and needs a key with every request: `Authorization: Bearer <token>`. The fastest way to get one is the [test token](#accounts-and-keys) above. With an account, use `POST /api/mcp-token`.
+
+| Tool | What it does |
+|---|---|
+| `search_restaurants` | Finds dishes that are safe for you, in your city |
+| `get_menu` | Shows a whole menu, with each dish marked safe or unsafe for you |
+| `add_to_cart`, `view_cart` | Sets how many of a dish are in the cart, and shows the cart |
+| `preview_order` | Shows the final cart and returns a confirmation id |
+| `place_order` | Orders, only with that id |
+| `track_order`, `cancel_order` | Follows an order, and cancels it until it is out for delivery |
+
+**Connect Claude Code:**
+
+```
+claude mcp add --transport http twiggy https://twiggy-genie-w4hd.onrender.com/mcp --header "Authorization: Bearer <token>"
+```
+
+**Connect the Claude app:** add a [custom connector](https://claude.com/docs/connectors/custom/remote-mcp) with the address above, choose "API key" as the sign-in method, and paste the token.
+
+Then try: *"Order me something spicy under ₹300."*
+
+- **The tools are a thin layer** over the same code as the web API, so every safety rule above applies to every AI.
+- **The key decides whose cart it is.** No tool takes a user id or an address.
+- **A refusal is a readable error**, like "Not added. Satay contains peanut, one of your allergens.", so the AI can explain it or try something else.
+- **Unknown inputs are refused.** A misspelt price limit gives an error. It isn't silently ignored.
+- **Limits:** 120 tool calls a minute for each user, and 64 KB for each request.
+
 ## Checks
 
 The tests use a throwaway database in Docker, never your real one.
@@ -96,6 +131,8 @@ uv run ruff format --check .
 uv run mypy app tests migrations
 ```
 
+`tests/test_traps.py` holds 25 ordering traps, run through `/mcp` on the real dataset: allergens, diets, budgets, planted text, misused confirmations, strange inputs, and things that change between the preview and the yes.
+
 GitHub runs the same checks on every push. Render deploys only when they pass.
 
 ## Feature status
@@ -106,9 +143,9 @@ GitHub runs the same checks on every push. Render deploys only when they pass.
 | Database tables and dataset load | Built |
 | M1 Accounts and profile | API built, pages to come |
 | M2 Commerce API | Built |
-| M3 MCP server | Not started |
+| M3 MCP server | Built |
 | M4 Genie agent | Not started |
-| M5 Guardrails | Built in the API, to be tested over MCP |
+| M5 Guardrails | Built, and tested over MCP |
 | M6 Evals | Not started |
 
 ## AI usage log
@@ -122,3 +159,4 @@ I planned the project and made the main decisions. Claude Code wrote most of the
 | Accounts | Approved one key system, and refusing unknown allergens | Sign up, login, keys, limits |
 | Search and menus | Approved the scope | Search, delivery time, diet and allergen check |
 | Cart and orders | Decided that a used confirmation names its order, and that going over budget asks twice | Cart, confirmation, orders, status from the clock |
+| MCP server | Asked for more trap tests than the 15 we started with, spotted an outdated type in the code | Token check, 8 tools, 25 traps |

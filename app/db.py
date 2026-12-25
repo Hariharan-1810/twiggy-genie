@@ -17,7 +17,16 @@ def get_engine() -> Engine:
         get_settings().database_url.get_secret_value(),
         # Neon closes idle connections when it sleeps. Test each one before using it.
         pool_pre_ping=True,
-        connect_args={"connect_timeout": 10},
+        # Notice a connection that died silently within about a minute, instead of waiting on it.
+        connect_args={
+            "connect_timeout": 10,
+            "keepalives_idle": 30,
+            "keepalives_interval": 10,
+            "keepalives_count": 3,
+            "tcp_user_timeout": 60_000,  # milliseconds
+        },
+        # Leave the values out of SQL errors, because errors are logged and may hold an address.
+        hide_parameters=True,
     )
 
 

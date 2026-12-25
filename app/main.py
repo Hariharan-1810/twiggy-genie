@@ -1,17 +1,38 @@
 """The web application: one FastAPI app that serves everything."""
 
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from mcp.server.transport_security import RequestBodyLimitMiddleware
+from starlette.routing import Route
 
 from app.api import router
 from app.config import Settings, get_settings
 from app.errors import NotFound, Refused
+from app.mcp_server import create_mcp_app, mcp
 
-app = FastAPI(title="Twiggy Genie")
+# Real requests are well under 1 KB. Without a limit, one request of 20 MB used more memory
+# than our server has.
+LARGEST_REQUEST = 64 * 1024
+
+mcp_app = create_mcp_app()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    """Start the MCP server together with the app, and stop it with the app."""
+    async with mcp.session_manager.run():
+        yield
+
+
+app = FastAPI(title="Twiggy Genie", lifespan=lifespan)
+app.add_middleware(RequestBodyLimitMiddleware, max_body_size=LARGEST_REQUEST)
 app.include_router(router)
+app.router.routes.append(Route("/mcp", endpoint=mcp_app))
 
 
 @app.exception_handler(RequestValidationError)
