@@ -4,6 +4,7 @@ import { addEvent, type ChatEvent, type Line, needsYes, readEvents } from "./eve
 import { ProfileWindow } from "./ProfileWindow";
 import { Side } from "./Side";
 import { ToolStep } from "./ToolStep";
+import { Words } from "./Words";
 
 const IDEAS = [
   "Something spicy under ₹300",
@@ -118,7 +119,7 @@ export function Chat({ profile, onChange, onLogOut }: Props) {
             <ToolStep key={index} line={line} />
           ) : (
             <p key={index} className={line.kind}>
-              {line.text}
+              {line.kind === "genie" ? <Words text={line.text} /> : line.text}
             </p>
           ),
         )}

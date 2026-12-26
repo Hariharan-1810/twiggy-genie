@@ -161,7 +161,7 @@ uv run mypy app tests migrations evals
 
 The pages have their own checks, in `web/`: `npm run check`, `npm test` and `npm run build`.
 
-GitHub runs the same checks on every push. We start each Render deploy by hand.
+GitHub runs the same checks on every push. When they pass, Render deploys by itself.
 
 ## Evals
 
