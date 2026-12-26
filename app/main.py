@@ -23,7 +23,7 @@ from app.mcp_server import create_mcp_app, mcp
 # than our server has.
 LARGEST_REQUEST = 64 * 1024
 
-# Made by `npm run build` in web/. Without it the API still works, as in the Python tests.
+# Made by `npm run build` in web/.
 WEB_PAGES = Path(__file__).parent.parent / "web" / "dist"
 
 mcp_app = create_mcp_app()
@@ -48,7 +48,9 @@ app.add_middleware(BrowserRules)
 app.include_router(router)
 app.include_router(genie_router)
 app.router.routes.append(Route("/mcp", endpoint=mcp_app))
-app.frontend("/", directory=WEB_PAGES, fallback=None, check_dir=False)
+# Without the pages, everything else still works. GitHub runs the Python tests that way.
+if WEB_PAGES.exists():
+    app.frontend("/", directory=WEB_PAGES, fallback=None)
 
 
 @app.exception_handler(RequestValidationError)
