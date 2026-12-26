@@ -34,7 +34,12 @@ MAX_DISHES_EACH = 5
 # The search filters. The website and the MCP tool both use these, so the rules and
 # labels are the same.
 Query = Annotated[
-    str | None, Field(max_length=100, description="Words in the dish name, like 'paneer biryani'")
+    str | None,
+    Field(
+        max_length=100,
+        description="Words in the dish name, like 'paneer biryani'. 'jain' finds Jain-friendly "
+        "dishes",
+    ),
 ]
 CuisineFilter = Annotated[
     Cuisine | None,
@@ -158,7 +163,7 @@ def search_restaurants(session: Session, person: Profile, filters: SearchFilters
     for place, dish in session.execute(wanted.order_by(Dish.rating.desc(), Dish.id)):
         eta = _eta(person, place, dish)
         if (
-            not _has_words(dish.name, filters.query)
+            not _has_words(_searched_words(dish), filters.query)
             or not _has_words(place.name, filters.restaurant_name)
             or (filters.max_eta_minutes and (eta is None or eta > filters.max_eta_minutes))
         ):
@@ -220,6 +225,11 @@ def _eta(person: Profile, place: Restaurant, dish: Dish) -> int | None:
     if place.city != person.city:
         return None
     return dish.prep_minutes + travel_minutes((place.lat, place.lng), (person.lat, person.lng))
+
+
+def _searched_words(dish: Dish) -> str:
+    """The name, and what people also type: no dish has "jain" in its name, but many are."""
+    return f"{dish.name} food{' jain' if dish.jain_friendly else ''}"
 
 
 def _has_words(name: str, typed: str | None) -> bool:

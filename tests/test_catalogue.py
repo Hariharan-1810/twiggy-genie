@@ -99,6 +99,11 @@ def test_the_example_from_the_brief(market: Session) -> None:
         ({"max_spice": 1}, lambda d, r: d["spice_level"] <= 1),
         ({"without_allergens": ["Milk"]}, lambda d, r: "dairy" not in d["allergens"]),
         ({"query": "Paneer"}, lambda d, r: "paneer" in d["name"].lower()),
+        ({"query": "jain food"}, lambda d, r: d["jain_friendly"]),
+        (
+            {"query": "Jain idli"},
+            lambda d, r: d["jain_friendly"] and "idli" in d["name"].lower(),
+        ),
         ({"query": "dosas masala"}, lambda d, r: "masala dosa" in d["name"].lower()),
         ({"restaurant_name": "dosa junction"}, lambda d, r: "Dosa Junction" in r["name"]),
     ],
