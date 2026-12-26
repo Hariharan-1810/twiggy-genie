@@ -6,6 +6,7 @@ from collections.abc import Callable, Iterable, Iterator, Sequence
 from threading import Event
 from time import monotonic, sleep
 from typing import Any
+from unittest.mock import ANY
 
 import anyio
 import httpx2
@@ -17,10 +18,10 @@ from sqlalchemy.pool import QueuePool
 
 from app.config import get_settings
 from app.genie.api import the_model
-from app.genie.chat import BUSY
+from app.genie.chat import BUSY, MOVED_ON
 from app.genie.model import TRY_AGAIN, Model, ModelUnavailable, Reply, SendWords
 from app.main import app
-from app.models import ModelCall, Order
+from app.models import ModelCall, Order, OrderItem
 from app.rate_limit import limiter
 from tests.fake_model import FakeModel, says, uses
 from tests.mcp_client import new_token, saved
@@ -28,7 +29,7 @@ from tests.shop import open_market
 from tests.test_accounts import SIGN_UP
 from tests.test_genie_loop import place_with_latest_id
 
-DONE: tuple[str, Any] = ("done", {})
+DONE: tuple[str, Any] = ("done", ANY)
 
 
 @pytest.fixture
@@ -65,16 +66,27 @@ def events(lines: Iterable[str]) -> Iterator[tuple[str, Any]]:
             yield kind, json.loads(line.removeprefix("data: "))
 
 
-def chat(browser: httpx2.Client, message: str) -> list[tuple[str, Any]]:
-    """Send a message and read everything that happens until Genie is done."""
-    with browser.stream("POST", "/api/chat", json={"message": message}) as reply:
+def latest_turn(browser: httpx2.Client) -> int:
+    return int(browser.get("/api/chat").json()["latest_turn"])
+
+
+def chat(
+    browser: httpx2.Client, message: str, seen_turn: int | None = None
+) -> list[tuple[str, Any]]:
+    """Send a message and read everything that happens until Genie is done.
+
+    Like a page that is up to date, unless seen_turn says what an older page still shows.
+    """
+    seen = latest_turn(browser) if seen_turn is None else seen_turn
+    body = {"message": message, "latest_turn": seen}
+    with browser.stream("POST", "/api/chat", json=body) as reply:
         assert reply.status_code == 200
         assert reply.headers["content-type"].startswith("text/event-stream")
         return list(events(reply.iter_lines()))
 
 
 def past_chat(browser: httpx2.Client) -> list[tuple[str, str]]:
-    return [(said["kind"], said["text"]) for said in browser.get("/api/chat").json()]
+    return [(said["kind"], said["text"]) for said in browser.get("/api/chat").json()["lines"]]
 
 
 def count(engine: Engine, table: type[Order] | type[ModelCall]) -> int:
@@ -163,6 +175,72 @@ def test_saying_yes_again_after_a_failure_does_not_order_twice(
     assert "Not ordered" in again[1][1]["answer"]["error"]
     assert count(migrated_engine, Order) == 1
     assert "The order is placed." in str(model.seen[5]), "Genie knows it already ordered"
+
+
+# --- Two phones, one account ---
+
+
+def test_a_yes_to_an_old_screen_orders_nothing(
+    asha: httpx2.Client, genie_is: Callable[[Model], None], migrated_engine: Engine
+) -> None:
+    """One phone still shows 1 dosa, while the other one has already made it 4."""
+    model = FakeModel(
+        uses("add_to_cart", dish_id="DOSA", quantity=1),
+        uses("preview_order"),
+        says("1 dosa. Shall I place this order?"),
+        uses("add_to_cart", dish_id="DOSA", quantity=4),
+        uses("preview_order"),
+        says("4 dosas. Shall I place this order?"),
+        place_with_latest_id,
+        says("Ordered!"),
+    )
+    genie_is(model)
+    first_phone_shows = chat(asha, "order a dosa")[-1][1]["latest_turn"]
+    chat(asha, "make it four")
+
+    assert chat(asha, "yes", first_phone_shows) == [("moved_on", MOVED_ON), DONE]
+    assert count(migrated_engine, Order) == 0
+    assert past_chat(asha)[-1] == ("genie", "4 dosas. Shall I place this order?")
+
+    chat(asha, "yes")  # after looking at the newer one
+    with Session(migrated_engine) as session:
+        assert session.scalars(select(OrderItem.quantity)).all() == [4]
+
+
+def test_a_page_learns_the_number_of_every_turn(
+    asha: httpx2.Client, genie_is: Callable[[Model], None]
+) -> None:
+    genie_is(FakeModel(says("Hello!"), ModelUnavailable(TRY_AGAIN), says("Bye!")))
+    assert latest_turn(asha) == 0
+
+    seen = 0
+    for message in ("hi", "a dosa", "bye"):  # the second one fails, and is saved too
+        done = chat(asha, message, seen)[-1]
+        assert done == ("done", {"latest_turn": latest_turn(asha)})
+        seen = done[1]["latest_turn"]
+    assert len(past_chat(asha)) == 6
+
+
+def test_a_page_that_does_not_say_what_it_shows_is_stopped_too(
+    asha: httpx2.Client, genie_is: Callable[[Model], None]
+) -> None:
+    model = FakeModel(says("Hello!"))
+    genie_is(model)
+    chat(asha, "hi")
+
+    assert "moved_on" in asha.post("/api/chat", json={"message": "yes"}).text
+    assert len(model.seen) == 1, "the model isn't even asked"
+
+
+def test_a_new_chat_on_one_phone_stops_the_other(
+    asha: httpx2.Client, genie_is: Callable[[Model], None]
+) -> None:
+    genie_is(FakeModel(says("Hello!"), says("Hello again!")))
+    other_phone_shows = chat(asha, "hi")[-1][1]["latest_turn"]
+    asha.delete("/api/chat")
+
+    assert chat(asha, "yes", other_phone_shows)[0][0] == "moved_on"
+    assert chat(asha, "hi")[0] == ("words", "Hello again!")
 
 
 # --- The saved chat ---

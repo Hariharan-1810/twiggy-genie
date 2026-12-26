@@ -110,6 +110,7 @@ erDiagram
 ```
 
 - **One confirmation allows at most one order.** The database enforces it, so a double click can't order twice.
+- **A "yes" counts only for what is on the user's screen.** The page sends the number of the last chat turn it shows. If another phone on the same account has moved the chat on, nothing is ordered, and the page loads the newer chat.
 - **Orders copy the dish names and prices.** A later menu change doesn't rewrite what someone paid.
 - **The order status isn't stored.** It is worked out from the time the order was placed. There is no background job that could stop, and it is still right after the server sleeps.
 - **Passwords and keys are stored only as hashes** (Argon2 and SHA-256), so a leaked database doesn't reveal them.

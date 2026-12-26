@@ -11,7 +11,7 @@ from typing import Literal
 
 from google.genai import types
 from pydantic import BaseModel
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.genie.yes_check import waiting_id_in
@@ -31,12 +31,23 @@ class Said(BaseModel):
     text: str  # for a tool, its name
 
 
-def save_turn(session: Session, user_id: uuid.UUID, messages: Sequence[types.Content]) -> None:
-    """Keep the messages exactly as they are. The model refuses its own tool calls if the
-    hidden signature that came with them is missing."""
+def save_turn(session: Session, user_id: uuid.UUID, messages: Sequence[types.Content]) -> int:
+    """Save the turn and return its number.
+
+    The messages are kept exactly as they are. The model refuses its own tool calls if the
+    hidden signature that came with them is missing.
+    """
     as_json = [message.model_dump(mode="json", exclude_none=True) for message in messages]
-    session.add(ChatTurn(user_id=user_id, messages=as_json))
+    turn = ChatTurn(user_id=user_id, messages=as_json)
+    session.add(turn)
     session.flush()
+    return turn.id
+
+
+def latest_turn(session: Session, user_id: uuid.UUID) -> int:
+    """The number of the newest saved turn, or 0 for an empty chat. Numbers are never reused."""
+    newest = select(func.max(ChatTurn.id)).where(ChatTurn.user_id == user_id)
+    return session.scalar(newest) or 0
 
 
 def recent_messages(session: Session, user_id: uuid.UUID) -> list[types.Content]:

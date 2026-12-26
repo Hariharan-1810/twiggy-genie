@@ -39,7 +39,7 @@ Genie finds a dish, shows the order and places it after your yes. You can write 
 
 | Call | What it does |
 |---|---|
-| `POST /api/chat` | Sends a message. The answer comes live, as server-sent events: `words`, `tool_started`, `tool_finished`, `error`, `done` |
+| `POST /api/chat` | Sends a message. The answer comes live, as server-sent events: `words`, `tool_started`, `tool_finished`, `error`, `moved_on`, `done`. With `latest_turn`, the page says which turn it shows. If there is a newer one, for example from another phone, Genie does nothing and the page loads it |
 | `GET /api/chat`, `DELETE /api/chat` | Shows the saved chat, or starts a new one |
 
 - **Genie has no shortcut.** It gets the same tools, checks and refusals as any other AI.

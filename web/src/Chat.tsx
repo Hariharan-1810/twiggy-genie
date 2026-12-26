@@ -20,6 +20,7 @@ export function Chat({ profile, onChange, onLogOut }: Props) {
   const [busy, setBusy] = useState(true); // until the earlier chat is here
   const [showProfile, setShowProfile] = useState(false);
   const [toolsUsed, setToolsUsed] = useState(0);
+  const latestTurn = useRef(0); // the last turn on this screen, so an old screen can't say yes
   const end = useRef<HTMLDivElement>(null);
 
   const add = (event: ChatEvent) => setLines((before) => addEvent(before, event));
@@ -29,10 +30,14 @@ export function Chat({ profile, onChange, onLogOut }: Props) {
     else add({ kind: "error", data: error.message });
   }
 
+  async function loadChat() {
+    const chat = await (await call("GET", "/chat")).json();
+    latestTurn.current = chat.latest_turn;
+    setLines(chat.lines);
+  }
+
   useEffect(() => {
-    call("GET", "/chat")
-      .then((reply) => reply.json())
-      .then(setLines)
+    loadChat()
       .catch(explain)
       .finally(() => setBusy(false));
   }, []);
@@ -47,12 +52,22 @@ export function Chat({ profile, onChange, onLogOut }: Props) {
     setMessage("");
     setBusy(true);
     try {
-      const reply = await call("POST", "/chat", { message: text });
+      const reply = await call("POST", "/chat", {
+        message: text,
+        latest_turn: latestTurn.current,
+      });
       let finished = false;
       for await (const event of readEvents(reply.body!)) {
-        add(event);
-        if (event.kind === "tool_finished") setToolsUsed((before) => before + 1);
-        finished = event.kind === "done";
+        if (event.kind === "moved_on") {
+          await loadChat();
+          add({ kind: "error", data: event.data });
+        } else add(event);
+        // Both can mean a new cart, so look at it again.
+        if (["tool_finished", "moved_on"].includes(event.kind)) setToolsUsed((before) => before + 1);
+        if (event.kind === "done") {
+          latestTurn.current = event.data.latest_turn ?? latestTurn.current;
+          finished = true;
+        }
       }
       if (!finished) throw new Error("cut off");
     } catch (error) {
@@ -72,7 +87,7 @@ export function Chat({ profile, onChange, onLogOut }: Props) {
   }
 
   async function startAgain() {
-    await call("DELETE", "/chat").then(() => setLines([]), explain);
+    await call("DELETE", "/chat").then(loadChat).catch(explain);
   }
 
   async function logOut() {

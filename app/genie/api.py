@@ -24,6 +24,12 @@ class Message(BaseModel):
         AfterValidator(refuse_unstorable),
         Field(min_length=1, max_length=1000),
     ]
+    latest_turn: int = 0  # the last turn on the user's screen, 0 for none
+
+
+class PastChat(BaseModel):
+    latest_turn: int
+    lines: list[memory.Said]
 
 
 def the_model(request: Request) -> Model:
@@ -42,21 +48,27 @@ async def send_message(
     session: SessionDep,
     request: Request,
 ) -> AsyncGenerator[ServerSentEvent]:
-    """Genie's answer, live: words, tool_started, tool_finished, maybe an error, then done."""
+    """Genie's answer, live: words, tool_started, tool_finished, maybe an error, then done.
+
+    There is only moved_on and done if the user's screen doesn't show the latest turn.
+    """
     user_id = caller.user_id
     # Give the database connection back now. There are only a few, and an answer takes a while.
     await run_in_threadpool(session.close)
     # Genie calls /mcp on this same server, so it needs our own port.
     our_address = f"http://127.0.0.1:{request.scope['server'][1]}"
-    async for kind, data in chat.answer(user_id, key or "", body.message, our_address, model):
+    happens = chat.answer(user_id, key or "", body.message, body.latest_turn, our_address, model)
+    async for kind, data in happens:
         yield ServerSentEvent(event=kind, data=data)
-    yield ServerSentEvent(event="done", data={})
 
 
 @router.get("")
-def past_chat(caller: WebUser, session: SessionDep) -> list[memory.Said]:
+def past_chat(caller: WebUser, session: SessionDep) -> PastChat:
     """What Genie remembers of the chat, so the page can show it again."""
-    return memory.as_shown(memory.recent_messages(session, caller.user_id))
+    # The number first. If a turn is saved in between, the page only has to look again.
+    latest = memory.latest_turn(session, caller.user_id)
+    lines = memory.as_shown(memory.recent_messages(session, caller.user_id))
+    return PastChat(latest_turn=latest, lines=lines)
 
 
 @router.delete("", status_code=204)

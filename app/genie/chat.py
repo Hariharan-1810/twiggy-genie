@@ -21,6 +21,11 @@ log = logging.getLogger(__name__)
 
 BUSY = "Genie is still answering your last message. Please wait a moment."
 
+MOVED_ON = (
+    "This chat went on in another window, or while you were offline, so I did nothing yet. "
+    "Here is the latest. Please check it and answer again."
+)
+
 Event = tuple[str, Any]  # what happened, and the details for the page
 
 # The answers being worked on. They live in memory, which is enough for one server.
@@ -32,15 +37,19 @@ def is_answering(user_id: uuid.UUID) -> bool:
 
 
 async def answer(
-    user_id: uuid.UUID, key: str, message: str, our_address: str, model: Model
+    user_id: uuid.UUID, key: str, message: str, seen_turn: int, our_address: str, model: Model
 ) -> AsyncGenerator[Event]:
     """Everything that happens while Genie answers, as it happens.
+
+    seen_turn is the last turn on the user's screen. If the chat has a newer one, Genie does
+    nothing: a "yes" would be an answer to something the user hasn't seen.
 
     The work is a task of its own. If the user closes the page halfway, no order is cut off in
     the middle, and the whole chat is there when they come back.
     """
     if is_answering(user_id):
         yield "error", BUSY
+        yield "done", {}
         return
     events: asyncio.Queue[Event | None] = asyncio.Queue()
 
@@ -48,13 +57,17 @@ async def answer(
         await events.put((kind, data))
 
     async def work() -> None:
+        done = {}
         try:
-            await _take_turn(user_id, key, message, our_address, model, send)
+            saved = await _take_turn(user_id, key, message, seen_turn, our_address, model, send)
+            if saved:
+                done["latest_turn"] = saved
         except Exception:
             log.exception("Genie failed to answer user %s", user_id)
             await send("error", TRY_AGAIN)
         finally:
             del _answering[user_id]
+            await send("done", done)
             await events.put(None)
 
     _answering[user_id] = asyncio.create_task(work())
@@ -63,9 +76,19 @@ async def answer(
 
 
 async def _take_turn(
-    user_id: uuid.UUID, key: str, message: str, our_address: str, model: Model, send: Send
-) -> None:
-    history = await run_in_threadpool(_history, user_id)
+    user_id: uuid.UUID,
+    key: str,
+    message: str,
+    seen_turn: int,
+    our_address: str,
+    model: Model,
+    send: Send,
+) -> int | None:
+    """Returns the number of the saved turn, or None if the user's screen was too old."""
+    latest, history = await run_in_threadpool(_chat_so_far, user_id)
+    if latest != seen_turn:
+        await send("moved_on", MOVED_ON)
+        return None
     try:
         async with open_tools(our_address, key) as tools:
             turn = await run_turn(message, history, LimitedModel(model, user_id), tools, send)
@@ -74,15 +97,16 @@ async def _take_turn(
         log.exception("The tools broke for user %s", user_id)
         await send("error", TRY_AGAIN)
         turn = [types.UserContent(message), types.ModelContent(TRY_AGAIN)]
-    await run_in_threadpool(_save, user_id, turn)
+    return await run_in_threadpool(_save, user_id, turn)
 
 
-def _history(user_id: uuid.UUID) -> list[types.Content]:
+def _chat_so_far(user_id: uuid.UUID) -> tuple[int, list[types.Content]]:
     with Session(get_engine()) as session:
-        return memory.recent_messages(session, user_id)
+        return memory.latest_turn(session, user_id), memory.recent_messages(session, user_id)
 
 
-def _save(user_id: uuid.UUID, turn: Sequence[types.Content]) -> None:
+def _save(user_id: uuid.UUID, turn: Sequence[types.Content]) -> int:
     with Session(get_engine()) as session:
-        memory.save_turn(session, user_id, turn)
+        number = memory.save_turn(session, user_id, turn)
         session.commit()
+        return number

@@ -3,10 +3,10 @@
 type Data = Record<string, unknown>;
 
 export type ChatEvent =
-  | { kind: "words" | "error"; data: string }
+  | { kind: "words" | "error" | "moved_on"; data: string }
   | { kind: "tool_started"; data: { name: string; inputs: Data } }
   | { kind: "tool_finished"; data: { name: string; answer: Data } }
-  | { kind: "done"; data: Data };
+  | { kind: "done"; data: { latest_turn?: number } };
 
 // For a tool, text is its name. A chat loaded again has no inputs or answers.
 export type ToolLine = { kind: "tool"; text: string; inputs?: Data; answer?: Data };
@@ -45,6 +45,7 @@ export function addEvent(lines: Line[], event: ChatEvent): Line[] {
         : lines;
     case "error":
       return [...lines, { kind: "error", text: event.data }];
+    case "moved_on": // the page loads the newer chat
     case "done":
       return lines;
   }
