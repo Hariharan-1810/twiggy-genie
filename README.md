@@ -60,7 +60,7 @@ Genie finds a dish, shows the order and places it after your yes. You can write 
 | Call | What it does |
 |---|---|
 | `POST /api/signup` | Creates an account with its food profile, and logs in |
-| `POST /api/login`, `POST /api/logout` | Starts and ends a browser login (a cookie, valid for 30 days) |
+| `POST /api/login`, `POST /api/logout` | Starts a browser login (a cookie, valid for 30 days). Logging out ends it on every device, so a lost phone is logged out too |
 | `GET /api/profile`, `PUT /api/profile` | Reads and changes diet, allergens, city, address and budget |
 | `POST /api/mcp-token` | Makes a key for an AI assistant. It is shown once and cancels the previous one |
 | `POST /api/eval/token` | Makes a fresh test user and returns their key |

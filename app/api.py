@@ -127,7 +127,7 @@ def log_in(body: LogIn, session: SessionDep, response: Response) -> ProfileOut:
 
 @router.post("/logout", status_code=204)
 def log_out(caller: WebUser, session: SessionDep, response: Response) -> None:
-    accounts.cancel_key(session, caller.id)
+    accounts.log_out_everywhere(session, caller.user_id)
     session.commit()
     response.delete_cookie(COOKIE, httponly=True, secure=True, samesite="strict")
 

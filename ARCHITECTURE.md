@@ -132,6 +132,7 @@ erDiagram
 - The ₹2,000 rule is for one order. Two orders of ₹1,500 need only one yes each.
 - The rules follow the account, not the person. A friend with other allergies needs their own account.
 - We can only check the seven allergens in the dataset. Any other allergy is refused at sign-up, not silently ignored.
+- Logging out ends the login on every device, but not the key for AI apps. Making a new key cancels that one. There is no "change password" yet.
 - An allergy said only in the chat protects the search and the menu, if the AI passes it on (`without_allergens`). The cart and orders check only the profile. So Genie asks the user to save it there, and the page shows a note by code, not by the AI.
 - Delivery time is measured from the city's centre, because we don't turn addresses into map points.
 - If the server restarts during an answer, that answer can be cut off. The cart and orders stay correct.

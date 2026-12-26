@@ -169,6 +169,23 @@ def test_logging_out_cancels_the_key_itself(asha: TestClient) -> None:
     assert browser().get("/api/profile", headers=bearer(stolen)).status_code == 401
 
 
+def test_logging_out_on_one_device_logs_out_a_lost_phone_too(asha: TestClient, db: Session) -> None:
+    user = db.scalars(select(User).where(User.email == "asha@example.com")).one()
+    someone_else = create_eval_user(db, EvalProfile(diet="veg", allergens=[], city="Pune"))
+    lost_phone, claude = (create_key(db, user.id, kind) for kind in ("web", "mcp"))
+    others = create_key(db, someone_else.id, "web")
+
+    def works(key: str) -> bool:
+        return browser().get("/api/profile", headers=bearer(key)).status_code == 200
+
+    assert works(lost_phone)
+    asha.post("/api/logout")
+
+    assert not works(lost_phone)
+    assert works(claude), "the key for AI apps has its own way to be cancelled"
+    assert works(others), "nobody else is logged out"
+
+
 def test_a_login_ends_after_30_days(asha: TestClient, db: Session) -> None:
     day = timedelta(days=1)
     db.execute(update(ApiToken).values(created_at=datetime.now(UTC) - 29 * day))

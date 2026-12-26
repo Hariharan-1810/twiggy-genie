@@ -107,8 +107,9 @@ def find_key(session: Session, key: str) -> ApiToken | None:
     return found
 
 
-def cancel_key(session: Session, key_id: uuid.UUID) -> None:
-    _cancel(session, ApiToken.id == key_id)
+def log_out_everywhere(session: Session, user_id: uuid.UUID) -> None:
+    """End the login on every device, so a lost phone is logged out too."""
+    _cancel(session, ApiToken.user_id == user_id, ApiToken.kind == "web")
 
 
 def _cancel(session: Session, *which: ColumnElement[bool]) -> None:
