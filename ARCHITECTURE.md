@@ -10,7 +10,8 @@ Twiggy Genie lets a person, or any AI assistant, order food without breaking tha
 flowchart TB
     browser["Web pages (React)"]
     other["Any other AI assistant,<br/>like Claude"]
-    gemini["Gemini 3.5 Flash-Lite"]
+    gemini["Gemini 3.5 Flash-Lite,<br/>and 3.1 as its backup"]
+    weather["Open-Meteo<br/>(weather)"]
     db[("Postgres on Neon")]
 
     subgraph app["One FastAPI app on Render"]
@@ -21,6 +22,8 @@ flowchart TB
     end
 
     browser --> api
+    browser -- "What if…, with a test key" --> mcp
+    api -- "the city only" --> weather
     browser -- "chat, answered live" --> genie
     genie <-- "which tool next?" --> gemini
     genie -- "the user's own key" --> mcp
@@ -32,6 +35,7 @@ flowchart TB
 
 - **The web API and the MCP tools are thin.** They check who is calling, call the same shop function, and save. Neither has rules of its own.
 - **Genie has no shortcut.** It connects to `/mcp` like any other AI, so it gets the same checks and the same refusals.
+- **The voice lives in the browser.** Its speech service turns speech into text and back, so our server only ever sees text, and a spoken "yes" goes through the same check as a typed one. While Genie speaks, the microphone hears Genie too. The page tries to leave Genie's own words out, and marks everything heard in that time, so that our server never takes it as a yes (`web/src/conversation.ts`).
 - **It is one app and one deployment.** That is enough for this size, and there is only one thing to run, test and explain.
 
 ## One order, from start to finish
@@ -133,6 +137,7 @@ erDiagram
 - The ₹2,000 rule is for one order. Two orders of ₹1,500 need only one yes each.
 - The rules follow the account, not the person. A friend with other allergies needs their own account.
 - We can only check the seven allergens in the dataset. Any other allergy is refused at sign-up, not silently ignored.
+- Speech works in Chrome, Edge and Safari, and it is set to Indian English, so spoken Hindi words can be misheard.
 - Logging out ends the login on every device, but not the key for AI apps. Making a new key cancels that one. There is no "change password" yet.
 - An allergy said only in the chat protects the search and the menu, if the AI passes it on (`without_allergens`). The cart and orders check only the profile. So Genie asks the user to save it there, and the page shows a note by code, not by the AI.
 - Delivery time is measured from the city's centre, because we don't turn addresses into map points.
@@ -146,6 +151,8 @@ erDiagram
 | `app/api.py`, `app/mcp_server.py` | The two ways in: web and MCP |
 | `app/genie/` | The loop, the yes check, chat memory, the model connection and the daily limits |
 | `app/models.py`, `migrations/` | The tables |
-| `web/` | The pages |
+| `app/ideas.py`, `app/weather.py` | Suggestions for the time and the weather. They pass the same safety check as the cart |
+| `app/status.py` | Whether the database and Genie's AI work, for the status section |
+| `web/` | The pages. `web/src/tools.json` is the guide to the 8 tools, and a test compares it with the real server |
 | `tests/test_traps.py` | 25 ordering traps, run through `/mcp` on the real dataset |
 | `evals/` | The exam for Genie |

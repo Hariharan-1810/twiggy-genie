@@ -16,9 +16,10 @@ _YES = (
     "|order it|place it|place order|place the order|place my order"
     "|thats fine|that is fine"
     "|haan|theek hai|thik hai|kar do|order kar do"
+    "|हाँ|हां|ठीक है|कर दो|ऑर्डर कर दो"
 )
 # These may come along with a yes, but don't mean yes alone.
-_POLITE = "please|thanks|thank you|now|ji|looks good|all good|correct"
+_POLITE = "please|thanks|thank you|now|ji|जी|looks good|all good|correct"
 # Only after a yes. "That's ok, thanks" can be a polite no.
 _AFTER = "that is|thats|it is|its"
 
@@ -35,7 +36,7 @@ def is_yes(message: str) -> bool:
         return False
     text = _SKIN_TONES.sub("", message.lower())
     text = re.sub("['\u2019]", "", text)  # both kinds of apostrophe
-    words = re.sub(r"[.,!\s]+", " ", text).strip()
+    words = re.sub(r"[.,!।\s]+", " ", text).strip()
     return _ONLY_A_YES.fullmatch(words) is not None
 
 

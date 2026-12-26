@@ -58,10 +58,16 @@
 .thinking i:nth-child(2) { animation-delay: 0.15s; }
 .thinking i:nth-child(3) { animation-delay: 0.3s; }
 @keyframes wait { 0%, 60%, 100% { opacity: 0.25; } 30% { opacity: 1; translate: 0 -4px; } }
-.chat > form { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; padding: 0.6rem max(1.2rem, calc(50% - 390px)) 0.9rem; }
-.chat > form input { min-height: 54px; border-radius: 20px; padding-inline: 1.2rem; }
+.chat > form { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.6rem max(1.2rem, calc(50% - 390px)) 0.9rem; }
+.chat > form input { flex: 1; width: 0; min-height: 54px; border-radius: 20px; padding-inline: 1.2rem; }
 .chat > form button { width: 54px; min-height: 54px; padding: 0; border-radius: 20px; font-size: 1.1rem; }
-.chat > form .small { grid-column: 1 / -1; font-size: 0.8rem; text-align: center; }
+.chat > form p { flex-basis: 100%; }
+.chat > form .problem { font-size: 0.92rem; }
+.mic:not(.off) .icon { fill: currentColor; }
+.mic.listening { border-color: var(--chilli); color: var(--chilli); animation: listen 1.4s infinite; }
+.mic.speaking { border-color: var(--accent); color: var(--accent); }
+@keyframes listen { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--chilli) 22%, transparent); } }
+.chat > form .small { font-size: 0.8rem; text-align: center; }
 
 /* An empty chat */
 .hello { margin: auto; display: grid; gap: 0.9rem; justify-items: center; text-align: center; }
@@ -69,8 +75,9 @@
 .hello p { color: var(--quiet); }
 .my-facts, .ideas { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.45rem; }
 .my-facts li { padding: 0.15rem 0.75rem; border-radius: 99px; background: var(--fill-strong); font-size: 0.9rem; font-weight: 550; }
-.ideas { margin-top: 0.8rem; max-width: 34rem; }
+.ideas { margin-top: 0.6rem; max-width: 42rem; }
 .ideas button { border-radius: 99px; font-weight: 500; }
+.ideas .now { border-color: var(--accent); }
 
 /* The dishes Genie names */
 .dishes { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0.7rem; animation: rise 0.3s ease-out; }
@@ -120,7 +127,8 @@
 }
 @media (max-width: 859px) {
   .genie-page { height: calc(100dvh - 9.6rem); }
-  .chat > header .small { display: none; }
+  .chat > header .small:not(.talking) { display: none; }
+  .chat > header:has(.talking) button { display: none; } /* room for what is going on */
   .chat > header h1 { margin-right: auto; }
   .chat .scroll { padding-inline: 0.9rem; }
   .chat > form { padding-inline: 0.8rem; }

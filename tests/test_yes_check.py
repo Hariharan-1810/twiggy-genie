@@ -24,6 +24,11 @@ from app.genie.yes_check import is_yes, waiting_id_in, why_not_place
         "haan",
         "haan ji, order kar do",
         "theek hai",
+        # Typed or spoken Hindi. Both spellings of haan are common.
+        "हाँ",
+        "हां जी",
+        "हाँ, ऑर्डर कर दो।",
+        "ठीक है",
         "👍",
         "yes 👍🏽",
     ],
@@ -39,6 +44,11 @@ def test_a_clear_yes_counts(message: str) -> None:
         "   ",
         "no",
         "nahi",
+        "… ok",  # said over Genie's voice, so part of it may be missing
+        "… yes",
+        "नहीं",
+        "ठीक नहीं है",
+        "हाँ लेकिन दो कर दो",
         "not yet",
         "don't place the order",
         "yes but make it two",

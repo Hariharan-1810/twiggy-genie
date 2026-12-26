@@ -111,6 +111,7 @@ It returns `{"token": "..."}`. Send it as `Authorization: Bearer <token>`.
 | `GET /api/cart`, `POST /api/cart` | Shows the cart, or sets how many of a dish are in it (0 removes it) |
 | `POST /api/orders/preview` | Shows the final cart and returns a confirmation id |
 | `POST /api/orders` | Places the order. Needs that confirmation id |
+| `GET /api/ideas` | What to suggest now: dishes for this time and weather in your city, and your usual. Only what you can really order |
 | `GET /api/orders` | Your orders, the newest first |
 | `GET /api/orders/latest`, `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel` | Tracks or cancels an order |
 
@@ -225,9 +226,11 @@ The model's answers change from run to run, so 40 of 40 is not a promise. The ti
 | M5 Guardrails | Built, and tested over MCP |
 | M6 Evals | Built |
 | G1 Live answers with every tool call shown | Built: the calls have their own panel beside the chat |
-| G2 Memory of past orders ("your usual") | Partly: a page with past orders and "Order again" |
+| G2 Memory of past orders ("your usual") | Built: an empty chat offers the dish you order most, and History has "Order again". Typing "my usual" isn't understood yet |
 | G3 Order tracking | The cart section follows every order on its way, and looks again every 20 seconds. It isn't pushed into the chat |
 | Bonus: Hinglish | Built. Three of our own test requests are in Hinglish |
+| Bonus: voice, in and out | Built as a conversation: one press, then just talk. Genie answers aloud, and stops when you interrupt. The page tries to ignore Genie's own voice, and whatever is heard while Genie speaks can interrupt, but never counts as a yes (`web/src/conversation.ts`). It uses the browser's own speech service, which Chrome, Edge and Safari have. Elsewhere there is no microphone button |
+| Bonus: ideas for the time and the weather | Built. The weather comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use, no key), asked at most twice an hour for each city. Our server only suggests what is open, in your city and safe for you. If the weather is missing, the time alone decides |
 
 ## AI usage log
 

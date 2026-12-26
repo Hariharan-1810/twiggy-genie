@@ -11,6 +11,7 @@ from pathlib import Path
 from threading import Thread
 from time import sleep
 
+import httpx2
 import pytest
 import uvicorn
 from alembic import command
@@ -32,6 +33,7 @@ os.environ["RENDER_EXTERNAL_HOSTNAME"] = "twiggy.example"
 # No test may spend our daily Gemini requests. This beats the real key in .env.
 os.environ["GEMINI_API_KEY"] = ""
 
+from app import weather  # noqa: E402
 from app.db import get_engine  # noqa: E402  (must come after DATABASE_URL is set)
 from app.main import app  # noqa: E402
 from app.rate_limit import limiter  # noqa: E402
@@ -89,3 +91,14 @@ def server(migrated_engine: Engine) -> Iterator[str]:
     yield f"http://127.0.0.1:{port}"
     running.should_exit = True
     thread.join()
+
+
+@pytest.fixture(autouse=True)
+def no_real_weather(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test asks the real weather service, and none sees another test's weather."""
+
+    def offline(*_: object, **__: object) -> None:
+        raise httpx2.ConnectError("The tests are offline.")
+
+    monkeypatch.setattr(weather, "_get", offline)
+    monkeypatch.setattr(weather, "_known", {})

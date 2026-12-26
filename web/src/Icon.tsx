@@ -15,6 +15,8 @@ const LINES = {
   right: "M9 5l7 7-7 7",
   up: "M5 15l7-7 7 7",
   down: "M5 9l7 7 7-7",
+  mic: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6",
+  stop: "M7 7h10v10H7z",
   send: "M12 20V5M5 12l7-7 7 7",
   plus: "M12 5v14M5 12h14",
   close: "M6 6l12 12M18 6L6 18",

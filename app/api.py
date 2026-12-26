@@ -1,6 +1,6 @@
 """The web API. The rules live in the other files; this is only the doorway."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Response
@@ -13,10 +13,12 @@ from app.cart import CartOut
 from app.catalogue import Menu, SearchFilters, SearchResult, WithoutAllergens
 from app.db import get_session
 from app.errors import NotFound
+from app.ideas import Ideas, get_ideas
 from app.models import ApiToken, Profile, User
 from app.orders import OrderOut, PlaceResult, Preview
 from app.profile import EvalProfile, ProfileInput, refuse_unstorable
 from app.rate_limit import limit
+from app.weather import weather_in
 
 COOKIE = "genie_session"
 
@@ -187,6 +189,14 @@ def search_restaurants(
     filters: Annotated[SearchFilters, Query()], person: Person, session: SessionDep
 ) -> SearchResult:
     return catalogue.search_restaurants(session, person, filters)
+
+
+@router.get("/ideas")
+def suggest(person: Person, session: SessionDep) -> Ideas:
+    """For an empty chat: dishes for this time and weather, and the user's usual."""
+    city = person.city
+    session.commit()  # gives the database connection back while we ask for the weather
+    return get_ideas(session, person, datetime.now(UTC), weather_in(city))
 
 
 @router.get("/restaurants/{restaurant_id}/menu")
