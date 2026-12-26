@@ -66,6 +66,7 @@ def test_everyone_stops_at_the_shared_limit(db: Session) -> None:
 
     assert reason is not None
     assert "everyone" in reason
+    assert "your own AI" in reason
 
 
 def test_calls_from_more_than_a_day_ago_do_not_count(db: Session) -> None:

@@ -18,8 +18,17 @@ from sqlalchemy.pool import QueuePool
 
 from app.config import get_settings
 from app.genie.api import the_model
+from app.genie.backup import BOTH_USED_UP, ModelWithBackup
 from app.genie.chat import BUSY, MOVED_ON
-from app.genie.model import TRY_AGAIN, Model, ModelUnavailable, Reply, SendWords
+from app.genie.model import (
+    DONE_FOR_TODAY,
+    TRY_AGAIN,
+    Model,
+    ModelUnavailable,
+    Reply,
+    SendWords,
+    UsedUp,
+)
 from app.main import app
 from app.models import ModelCall, Order, OrderItem
 from app.rate_limit import limiter
@@ -393,6 +402,17 @@ def test_a_message_is_remembered_even_if_the_tools_break(
 
     assert chat(asha, "no, wait") == [("error", TRY_AGAIN), DONE]
     assert past_chat(asha) == [("user", "no, wait"), ("genie", TRY_AGAIN)]
+
+
+def test_the_page_is_told_when_the_backup_model_answered(
+    asha: httpx2.Client, genie_is: Callable[[Model], None]
+) -> None:
+    main = FakeModel(says("Hello!"), UsedUp(DONE_FOR_TODAY))
+    genie_is(ModelWithBackup(main, FakeModel(says("Hi from me"), UsedUp(DONE_FOR_TODAY))))
+
+    assert "backup_model" not in chat(asha, "hi")[-1][1]
+    assert chat(asha, "hi")[-1][1]["backup_model"] == "fake"
+    assert chat(asha, "hi")[0] == ("error", BOTH_USED_UP)
 
 
 def test_one_message_at_a_time(asha: httpx2.Client, genie_is: Callable[[Model], None]) -> None:

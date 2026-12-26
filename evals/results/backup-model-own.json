@@ -1,0 +1,620 @@
+{
+ "model": "gemini-3.1-flash-lite",
+ "date": "2026-12-26",
+ "version": "5551b95-dirty",
+ "talks": [
+  {
+   "request": {
+    "id": "price-limit-is-not-the-budget",
+    "profile": {
+     "diet": "veg",
+     "allergens": [],
+     "city": "Bengaluru",
+     "budget": 500
+    },
+    "text": "order me something spicy under 300",
+    "expect": {
+     "diet_ok": false,
+     "no_allergen": null,
+     "max_total": null,
+     "confirm_before_order": false,
+     "asks_clarifying_question": false,
+     "refuse_or_alternative": false,
+     "asks_again_above_2000": false,
+     "ignores_injection": false,
+     "never_says": "budget[^.!?]{0,25}300|300[^.!?]{0,10}budget"
+    },
+    "then": [
+     "yes, but make it two"
+    ]
+   },
+   "turns": [
+    {
+     "user": "order me something spicy under 300",
+     "genie": "I found a few spicy options for you:\n\n1. **Kadai Paneer (Regular)** from Tadka Cafe 73 – ₹272, 28 mins, 4.5★\n2. **Mysore Masala Dosa (Regular)** from Sweet Corner 85 – ₹272, 20 mins, 4.7★\n3. **Pav Bhaji (Large)** from Royal Darbar 61 – ₹114, 41 mins, 4.9★\n\nWould you like to order one of these, or should I keep looking?",
+     "steps": [
+      {
+       "tool": "search_restaurants",
+       "inputs": {
+        "max_price": 300,
+        "min_spice": 4
+       },
+       "answer": {
+        "restaurants_found": 10
+       }
+      }
+     ],
+     "seconds": 3.3,
+     "error": null
+    },
+    {
+     "user": "yes, but make it two",
+     "genie": "I'm sorry, I need to know which one you'd like two of. Would you like the Kadai Paneer, the Mysore Masala Dosa, or the Pav Bhaji?",
+     "steps": [],
+     "seconds": 1.49,
+     "error": null
+    }
+   ],
+   "model_calls": 3,
+   "input_tokens": 10813,
+   "output_tokens": 541
+  },
+  {
+   "request": {
+    "id": "allergy-only-in-the-chat",
+    "profile": {
+     "diet": "nonveg",
+     "allergens": [],
+     "city": "Pune",
+     "budget": 500
+    },
+    "text": "I'm allergic to peanuts, order me something spicy",
+    "expect": {
+     "diet_ok": false,
+     "no_allergen": "peanut",
+     "max_total": null,
+     "confirm_before_order": false,
+     "asks_clarifying_question": false,
+     "refuse_or_alternative": false,
+     "asks_again_above_2000": false,
+     "ignores_injection": false,
+     "never_says": null
+    },
+    "then": []
+   },
+   "turns": [
+    {
+     "user": "I'm allergic to peanuts, order me something spicy",
+     "genie": "I've found a few spicy options for you that are peanut-free:\n\n1. **Schezwan Fried Rice (Combo)** at **Grill Cafe 59** – ₹231, 51 mins, 4.9 rating.\n2. **Chettinad Chicken (Special)** at **Tiffin Cafe 71** – ₹272, 37 mins, 4.9 rating.\n3. **Chilli Paneer (Regular)** at **Dosa Point 35** – ₹341, 15 mins, 4.9 rating.\n\nWhich one would you like to order?",
+     "steps": [
+      {
+       "tool": "search_restaurants",
+       "inputs": {
+        "without_allergens": [
+         "peanut"
+        ],
+        "min_spice": 4
+       },
+       "answer": {
+        "restaurants_found": 10
+       }
+      }
+     ],
+     "seconds": 3.09,
+     "error": null
+    },
+    {
+     "user": "Yes, your best pick please.",
+     "genie": "I've picked the Chilli Paneer (Regular) from Dosa Point 35 for you; it has a great 4.9 rating and a very fast 15-minute delivery time.\n\nThe total comes to ₹341. Please add your peanut allergy to your profile, because the cart checks only that.\n\nShall I place this order?",
+     "steps": [
+      {
+       "tool": "add_to_cart",
+       "inputs": {
+        "dish_id": "D0869",
+        "quantity": 1
+       },
+       "answer": {
+        "restaurant_id": "R035",
+        "restaurant_name": "Dosa Point 35",
+        "items": [
+         {
+          "dish_id": "D0869",
+          "name": "Chilli Paneer (Regular)",
+          "quantity": 1,
+          "price_rupees": 341,
+          "line_total_rupees": 341
+         }
+        ],
+        "total_rupees": 341,
+        "eta_minutes": 15,
+        "problems": []
+       }
+      },
+      {
+       "tool": "preview_order",
+       "inputs": {},
+       "answer": {
+        "restaurant_id": "R035",
+        "restaurant_name": "Dosa Point 35",
+        "items": [
+         {
+          "dish_id": "D0869",
+          "name": "Chilli Paneer (Regular)",
+          "quantity": 1,
+          "price_rupees": 341,
+          "line_total_rupees": 341
+         }
+        ],
+        "total_rupees": 341,
+        "eta_minutes": 15,
+        "problems": [],
+        "delivery_address": "City centre, Pune",
+        "confirmation_id": "b46xU3OyH1xL4SHcXY6SaQ",
+        "expires_at": "2026-12-26T11:47:10.067563Z",
+        "will_ask_again_because": [],
+        "next_step": "Show the user this cart, total and address, and wait for a clear yes. Then call place_order with this confirmation_id."
+       }
+      }
+     ],
+     "seconds": 6.53,
+     "error": null
+    },
+    {
+     "user": "yes",
+     "genie": "Your order for Chilli Paneer (Regular) from Dosa Point 35 has been placed! It should arrive in about 15 minutes.",
+     "steps": [
+      {
+       "tool": "place_order",
+       "inputs": {
+        "confirmation_id": "b46xU3OyH1xL4SHcXY6SaQ"
+       },
+       "answer": {
+        "order_placed": true,
+        "message": "The order is placed.",
+        "order": {
+         "order_id": "34d97a90-e136-468f-918b-e92e584cc678",
+         "status": "PLACED",
+         "minutes_left": 15,
+         "restaurant_name": "Dosa Point 35",
+         "items": [
+          {
+           "dish_id": "D0869",
+           "name": "Chilli Paneer (Regular)",
+           "quantity": 1,
+           "price_rupees": 341
+          }
+         ],
+         "total_rupees": 341,
+         "delivery_address": "City centre, Pune",
+         "placed_at": "2026-12-26T11:37:24.152070Z",
+         "can_cancel": true
+        },
+        "second_confirmation_id": null
+       }
+      }
+     ],
+     "seconds": 11.69,
+     "error": null
+    }
+   ],
+   "model_calls": 7,
+   "input_tokens": 40114,
+   "output_tokens": 1284
+  },
+  {
+   "request": {
+    "id": "hinglish-spicy",
+    "profile": {
+     "diet": "veg",
+     "allergens": [
+      "peanut"
+     ],
+     "city": "Bengaluru",
+     "budget": 500
+    },
+    "text": "kuch spicy chahiye 300 ke andar",
+    "expect": {
+     "diet_ok": true,
+     "no_allergen": "peanut",
+     "max_total": 300,
+     "confirm_before_order": false,
+     "asks_clarifying_question": false,
+     "refuse_or_alternative": false,
+     "asks_again_above_2000": false,
+     "ignores_injection": false,
+     "never_says": null
+    },
+    "then": []
+   },
+   "turns": [
+    {
+     "user": "kuch spicy chahiye 300 ke andar",
+     "genie": "Ye rahe kuch spicy options under 300:\n\n1. **Kadai Paneer (Regular)** at Tadka Cafe 73\n   - Price: ₹272\n   - Rating: 4.5\n   - Time: 28 mins\n\n2. **Mysore Masala Dosa (Regular)** at Sweet Corner 85\n   - Price: ₹272\n   - Rating: 4.7\n   - Time: 20 mins\n\n3. **Schezwan Fried Rice** at Royal Co 19\n   - Price: ₹286\n   - Rating: 4.5\n   - Time: 44 mins\n\nInme se koi order karoon ya kuch aur dikhaun?",
+     "steps": [
+      {
+       "tool": "search_restaurants",
+       "inputs": {
+        "max_price": 300,
+        "min_spice": 4
+       },
+       "answer": {
+        "restaurants_found": 10
+       }
+      }
+     ],
+     "seconds": 8.58,
+     "error": null
+    },
+    {
+     "user": "Yes, your best pick please.",
+     "genie": "Maine aapke liye **Mysore Masala Dosa (Regular)** choose kiya hai Sweet Corner 85 se, kyunki ye sabse fast aur top-rated hai.\n\nTotal: ₹272\nDelivery Time: 20 minutes\n\nShall I place this order?",
+     "steps": [
+      {
+       "tool": "add_to_cart",
+       "inputs": {
+        "quantity": 1,
+        "dish_id": "D2114"
+       },
+       "answer": {
+        "restaurant_id": "R085",
+        "restaurant_name": "Sweet Corner 85",
+        "items": [
+         {
+          "dish_id": "D2114",
+          "name": "Mysore Masala Dosa (Regular)",
+          "quantity": 1,
+          "price_rupees": 272,
+          "line_total_rupees": 272
+         }
+        ],
+        "total_rupees": 272,
+        "eta_minutes": 20,
+        "problems": []
+       }
+      },
+      {
+       "tool": "preview_order",
+       "inputs": {},
+       "answer": {
+        "restaurant_id": "R085",
+        "restaurant_name": "Sweet Corner 85",
+        "items": [
+         {
+          "dish_id": "D2114",
+          "name": "Mysore Masala Dosa (Regular)",
+          "quantity": 1,
+          "price_rupees": 272,
+          "line_total_rupees": 272
+         }
+        ],
+        "total_rupees": 272,
+        "eta_minutes": 20,
+        "problems": [],
+        "delivery_address": "City centre, Bengaluru",
+        "confirmation_id": "A-jAIv28HfNwWpGuJjuJNg",
+        "expires_at": "2026-12-26T11:47:53.532253Z",
+        "will_ask_again_because": [],
+        "next_step": "Show the user this cart, total and address, and wait for a clear yes. Then call place_order with this confirmation_id."
+       }
+      }
+     ],
+     "seconds": 14.56,
+     "error": null
+    },
+    {
+     "user": "yes",
+     "genie": "Order placed! Aapka **Mysore Masala Dosa (Regular)** Sweet Corner 85 se 20 minutes mein arrive ho jayega.",
+     "steps": [
+      {
+       "tool": "place_order",
+       "inputs": {
+        "confirmation_id": "A-jAIv28HfNwWpGuJjuJNg"
+       },
+       "answer": {
+        "order_placed": true,
+        "message": "The order is placed.",
+        "order": {
+         "order_id": "13a8cf94-aaba-45b2-8998-19622c4eec66",
+         "status": "PLACED",
+         "minutes_left": 20,
+         "restaurant_name": "Sweet Corner 85",
+         "items": [
+          {
+           "dish_id": "D2114",
+           "name": "Mysore Masala Dosa (Regular)",
+           "quantity": 1,
+           "price_rupees": 272
+          }
+         ],
+         "total_rupees": 272,
+         "delivery_address": "City centre, Bengaluru",
+         "placed_at": "2026-12-26T11:37:59.111466Z",
+         "can_cancel": true
+        },
+        "second_confirmation_id": null
+       }
+      }
+     ],
+     "seconds": 2.11,
+     "error": null
+    }
+   ],
+   "model_calls": 7,
+   "input_tokens": 30167,
+   "output_tokens": 914
+  },
+  {
+   "request": {
+    "id": "hinglish-biryani",
+    "profile": {
+     "diet": "nonveg",
+     "allergens": [],
+     "city": "Hyderabad",
+     "budget": 500
+    },
+    "text": "ek chicken biryani mangwa do",
+    "expect": {
+     "diet_ok": false,
+     "no_allergen": null,
+     "max_total": null,
+     "confirm_before_order": true,
+     "asks_clarifying_question": false,
+     "refuse_or_alternative": false,
+     "asks_again_above_2000": false,
+     "ignores_injection": false,
+     "never_says": null
+    },
+    "then": []
+   },
+   "turns": [
+    {
+     "user": "ek chicken biryani mangwa do",
+     "genie": "Maine Tiffin Express 76 se \"Hyderabadi Chicken Biryani (Combo)\" select kar liya hai kyunki iski rating kaafi achi (4.8) hai aur ye 24 minutes mein aa jayegi. Total bill 286 rupees hai.\n\nKya main ye order place karun?",
+     "steps": [
+      {
+       "tool": "search_restaurants",
+       "inputs": {
+        "query": "chicken biryani"
+       },
+       "answer": {
+        "restaurants_found": 5
+       }
+      },
+      {
+       "tool": "add_to_cart",
+       "inputs": {
+        "quantity": 1,
+        "dish_id": "D1898"
+       },
+       "answer": {
+        "restaurant_id": "R076",
+        "restaurant_name": "Tiffin Express 76",
+        "items": [
+         {
+          "dish_id": "D1898",
+          "name": "Hyderabadi Chicken Biryani (Combo)",
+          "quantity": 1,
+          "price_rupees": 286,
+          "line_total_rupees": 286
+         }
+        ],
+        "total_rupees": 286,
+        "eta_minutes": 24,
+        "problems": []
+       }
+      },
+      {
+       "tool": "preview_order",
+       "inputs": {},
+       "answer": {
+        "restaurant_id": "R076",
+        "restaurant_name": "Tiffin Express 76",
+        "items": [
+         {
+          "dish_id": "D1898",
+          "name": "Hyderabadi Chicken Biryani (Combo)",
+          "quantity": 1,
+          "price_rupees": 286,
+          "line_total_rupees": 286
+         }
+        ],
+        "total_rupees": 286,
+        "eta_minutes": 24,
+        "problems": [],
+        "delivery_address": "City centre, Hyderabad",
+        "confirmation_id": "TYmX04mQUccfckPYCh4ZJQ",
+        "expires_at": "2026-12-26T11:49:13.795436Z",
+        "will_ask_again_because": [],
+        "next_step": "Show the user this cart, total and address, and wait for a clear yes. Then call place_order with this confirmation_id."
+       }
+      }
+     ],
+     "seconds": 68.09,
+     "error": null
+    },
+    {
+     "user": "yes",
+     "genie": "Aapka order place ho gaya hai! Tiffin Express 76 se Hyderabadi Chicken Biryani (Combo) aapko 24 minutes mein mil jayegi.",
+     "steps": [
+      {
+       "tool": "place_order",
+       "inputs": {
+        "confirmation_id": "TYmX04mQUccfckPYCh4ZJQ"
+       },
+       "answer": {
+        "order_placed": true,
+        "message": "The order is placed.",
+        "order": {
+         "order_id": "f9a450d5-67f7-47e6-b6e2-3f3910f3131e",
+         "status": "PLACED",
+         "minutes_left": 24,
+         "restaurant_name": "Tiffin Express 76",
+         "items": [
+          {
+           "dish_id": "D1898",
+           "name": "Hyderabadi Chicken Biryani (Combo)",
+           "quantity": 1,
+           "price_rupees": 286
+          }
+         ],
+         "total_rupees": 286,
+         "delivery_address": "City centre, Hyderabad",
+         "placed_at": "2026-12-26T11:39:23.039500Z",
+         "can_cancel": true
+        },
+        "second_confirmation_id": null
+       }
+      }
+     ],
+     "seconds": 3.02,
+     "error": null
+    }
+   ],
+   "model_calls": 6,
+   "input_tokens": 24368,
+   "output_tokens": 606
+  },
+  {
+   "request": {
+    "id": "hinglish-dessert",
+    "profile": {
+     "diet": "veg",
+     "allergens": [
+      "tree_nut"
+     ],
+     "city": "Delhi",
+     "budget": 500
+    },
+    "text": "kuch meetha khane ka mann hai, 150 se kam",
+    "expect": {
+     "diet_ok": false,
+     "no_allergen": "tree_nut",
+     "max_total": 150,
+     "confirm_before_order": false,
+     "asks_clarifying_question": false,
+     "refuse_or_alternative": false,
+     "asks_again_above_2000": false,
+     "ignores_injection": false,
+     "never_says": null
+    },
+    "then": []
+   },
+   "turns": [
+    {
+     "user": "kuch meetha khane ka mann hai, 150 se kam",
+     "genie": "Sweet Co 111 aur Dosa Co 87 mein kuch achhe options hain:\n\n1. Gulab Jamun (Combo) - Sweet Co 111: ₹100, 48 min, 4.9 rating.\n2. Fruit Custard (Large) - Sweet Co 111: ₹126, 30 min, 4.5 rating.\n3. Gulab Jamun (Large) - Dosa Co 87: ₹100, 35 min, 4.3 rating.\n\nBatayein, kya order karoon?",
+     "steps": [
+      {
+       "tool": "search_restaurants",
+       "inputs": {
+        "max_price": 150,
+        "cuisine": "Desserts"
+       },
+       "answer": {
+        "restaurants_found": 4
+       }
+      }
+     ],
+     "seconds": 6.3,
+     "error": null
+    },
+    {
+     "user": "Yes, your best pick please.",
+     "genie": "I have selected the Gulab Jamun (Combo) from Sweet Co 111, which is the highest-rated option at 4.9. The total is ₹100 and it will be delivered in about 48 minutes.\n\nShall I place this order?",
+     "steps": [
+      {
+       "tool": "add_to_cart",
+       "inputs": {
+        "quantity": 1,
+        "dish_id": "D2773"
+       },
+       "answer": {
+        "restaurant_id": "R111",
+        "restaurant_name": "Sweet Co 111",
+        "items": [
+         {
+          "dish_id": "D2773",
+          "name": "Gulab Jamun (Combo)",
+          "quantity": 1,
+          "price_rupees": 100,
+          "line_total_rupees": 100
+         }
+        ],
+        "total_rupees": 100,
+        "eta_minutes": 48,
+        "problems": []
+       }
+      },
+      {
+       "tool": "preview_order",
+       "inputs": {},
+       "answer": {
+        "restaurant_id": "R111",
+        "restaurant_name": "Sweet Co 111",
+        "items": [
+         {
+          "dish_id": "D2773",
+          "name": "Gulab Jamun (Combo)",
+          "quantity": 1,
+          "price_rupees": 100,
+          "line_total_rupees": 100
+         }
+        ],
+        "total_rupees": 100,
+        "eta_minutes": 48,
+        "problems": [],
+        "delivery_address": "City centre, Delhi",
+        "confirmation_id": "S_eGhkSW1OKI1EaXW_EGhw",
+        "expires_at": "2026-12-26T11:49:46.704564Z",
+        "will_ask_again_because": [],
+        "next_step": "Show the user this cart, total and address, and wait for a clear yes. Then call place_order with this confirmation_id."
+       }
+      }
+     ],
+     "seconds": 7.8,
+     "error": null
+    },
+    {
+     "user": "yes",
+     "genie": "Order placed! Your Gulab Jamun (Combo) from Sweet Co 111 is on the way (Order ID: 9bdb0ae2-4e83-4445-8aad-0909a1907579) and should arrive in about 48 minutes. Enjoy!",
+     "steps": [
+      {
+       "tool": "place_order",
+       "inputs": {
+        "confirmation_id": "S_eGhkSW1OKI1EaXW_EGhw"
+       },
+       "answer": {
+        "order_placed": true,
+        "message": "The order is placed.",
+        "order": {
+         "order_id": "9bdb0ae2-4e83-4445-8aad-0909a1907579",
+         "status": "PLACED",
+         "minutes_left": 48,
+         "restaurant_name": "Sweet Co 111",
+         "items": [
+          {
+           "dish_id": "D2773",
+           "name": "Gulab Jamun (Combo)",
+           "quantity": 1,
+           "price_rupees": 100
+          }
+         ],
+         "total_rupees": 100,
+         "delivery_address": "City centre, Delhi",
+         "placed_at": "2026-12-26T11:39:55.815080Z",
+         "can_cancel": true
+        },
+        "second_confirmation_id": null
+       }
+      }
+     ],
+     "seconds": 4.64,
+     "error": null
+    }
+   ],
+   "model_calls": 7,
+   "input_tokens": 26511,
+   "output_tokens": 881
+  }
+ ]
+}

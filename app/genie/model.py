@@ -32,6 +32,10 @@ class ModelUnavailable(Exception):
     """No usable reply. The message is safe to show to the user."""
 
 
+class UsedUp(ModelUnavailable):
+    """This model has no free answers left today."""
+
+
 @dataclass
 class Reply:
     message: types.Content  # keep it exactly as it is: it may hold a hidden signature
@@ -39,6 +43,7 @@ class Reply:
     input_tokens: int
     output_tokens: int
     seconds: float
+    is_backup: bool = False  # the main model had used up its day
 
     @property
     def tool_calls(self) -> list[types.FunctionCall]:
@@ -98,7 +103,7 @@ class GeminiModel:
                 return await self._ask_once(messages, config, on_words)
         except errors.APIError as error:
             log.warning("Gemini said no: %s %s", error.code, error.status)
-            raise ModelUnavailable(_explain(error)) from error
+            raise _explain(error) from error
         except httpx2.TransportError as error:
             log.warning("Gemini can't be reached: %s", type(error).__name__)
             raise ModelUnavailable(TRY_AGAIN) from error
@@ -153,10 +158,10 @@ async def _wait_our_turn(error: errors.ClientError) -> None:
     await sleep(float(seconds))
 
 
-def _explain(error: errors.APIError) -> str:
+def _explain(error: errors.APIError) -> ModelUnavailable:
     if error.code != 429:
-        return TRY_AGAIN
-    return DONE_FOR_TODAY if _is_daily(error) else TOO_BUSY
+        return ModelUnavailable(TRY_AGAIN)
+    return UsedUp(DONE_FOR_TODAY) if _is_daily(error) else ModelUnavailable(TOO_BUSY)
 
 
 def _is_daily(error: errors.APIError) -> bool:

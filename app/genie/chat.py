@@ -57,11 +57,9 @@ async def answer(
         await events.put((kind, data))
 
     async def work() -> None:
-        done = {}
+        done: dict[str, Any] = {}
         try:
-            saved = await _take_turn(user_id, key, message, seen_turn, our_address, model, send)
-            if saved:
-                done["latest_turn"] = saved
+            done = await _take_turn(user_id, key, message, seen_turn, our_address, model, send)
         except Exception:
             log.exception("Genie failed to answer user %s", user_id)
             await send("error", TRY_AGAIN)
@@ -83,21 +81,25 @@ async def _take_turn(
     our_address: str,
     model: Model,
     send: Send,
-) -> int | None:
-    """Returns the number of the saved turn, or None if the user's screen was too old."""
+) -> dict[str, Any]:
+    """Returns what the page must know at the end: the turn's number, and any backup model."""
     latest, history = await run_in_threadpool(_chat_so_far, user_id)
     if latest != seen_turn:
         await send("moved_on", MOVED_ON)
-        return None
+        return {}
+    limited = LimitedModel(model, user_id)
     try:
         async with open_tools(our_address, key) as tools:
-            turn = await run_turn(message, history, LimitedModel(model, user_id), tools, send)
+            turn = await run_turn(message, history, limited, tools, send)
     except Exception:
         # Still remember the message. It may be a "no" to the order that was just shown.
         log.exception("The tools broke for user %s", user_id)
         await send("error", TRY_AGAIN)
         turn = [types.UserContent(message), types.ModelContent(TRY_AGAIN)]
-    return await run_in_threadpool(_save, user_id, turn)
+    done: dict[str, Any] = {"latest_turn": await run_in_threadpool(_save, user_id, turn)}
+    if limited.backup_used:
+        done["backup_model"] = limited.backup_used
+    return done
 
 
 def _chat_so_far(user_id: uuid.UUID) -> tuple[int, list[types.Content]]:

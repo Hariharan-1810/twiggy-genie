@@ -126,7 +126,7 @@ erDiagram
 | One key per user for MCP | It works in the Claude app and Claude Code, and matches the contest's test token | No "log in with Twiggy" screen in other apps |
 | Request limits and the "one message at a time" lock kept in memory | No extra service to run | They work for one server only, and reset on a restart |
 | `is_open` alone decides if a restaurant takes orders | It is the dataset's rule. With the opening hours too, everything would be closed from 2 to 10 AM | Someone can order breakfast at midnight |
-| The free Gemini plan | It costs nothing and handles this job | 15 requests a minute and 500 a day for everyone. Google may read the chats, so we never send the address |
+| The free Gemini plan | It costs nothing and handles this job | 15 requests a minute and 500 a day for each model, shared by everyone. A second model takes over when the first has used up its day (`app/genie/backup.py`). Google may read the chats, so we never send the address |
 
 ## Known limits
 

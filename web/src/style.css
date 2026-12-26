@@ -82,7 +82,8 @@ header strong { margin-right: auto; font-size: 1.35rem; }
 .user, .genie { max-width: 85%; padding: 0.55rem 0.9rem; border-radius: 16px; white-space: pre-wrap; }
 .user { align-self: flex-end; background: var(--leaf); color: #fff; border-bottom-right-radius: 4px; }
 .genie { align-self: flex-start; background: var(--card); border: 1px solid var(--edge); border-bottom-left-radius: 4px; }
-.thinking { color: var(--quiet); }
+.thinking, .note { color: var(--quiet); }
+.note { font-size: 0.9rem; border-left: 3px solid var(--turmeric); padding-left: 0.7rem; }
 .yes { align-self: flex-start; }
 .step { font-size: 0.9rem; color: var(--quiet); border-left: 3px solid var(--turmeric); padding-left: 0.7rem; }
 .step.refused { border-color: var(--chilli); }

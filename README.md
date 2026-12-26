@@ -45,7 +45,7 @@ Genie finds a dish, shows the order and places it after your yes. You can write 
 - **Genie has no shortcut.** It gets the same tools, checks and refusals as any other AI.
 - **The model can't decide that you said yes.** Before `place_order`, our code checks that you had already seen that exact preview, and that your whole message is a clear yes. "Yes, but make it two" is not.
 - **Your saved address never goes to the model.** The order card on your screen gets it from the shop. Everything you type does go to Google, whose free plan lets people there read it, and the page says so.
-- **Limits:** 100 model calls a day for each user and 450 for everyone, because the free plan (Gemini 3.5 Flash-Lite) allows 500. One order takes about 8.
+- **Limits:** 100 model calls a day for each user and 900 for everyone. The free plan allows 500 a day for each model, and one order takes about 8. When Gemini 3.5 Flash-Lite has used up its day, Gemini 3.1 Flash-Lite takes over, and the page says so. If both are used up, Genie says that too, and you can still order with your own AI over MCP.
 - **If you close the page halfway,** Genie finishes what it started, and the chat is there when you come back. If the model fails halfway, the chat still remembers what was already done.
 
 ## How we treat the dataset

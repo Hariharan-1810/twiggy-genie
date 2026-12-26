@@ -6,11 +6,11 @@ export type ChatEvent =
   | { kind: "words" | "error" | "moved_on"; data: string }
   | { kind: "tool_started"; data: { name: string; inputs: Data } }
   | { kind: "tool_finished"; data: { name: string; answer: Data } }
-  | { kind: "done"; data: { latest_turn?: number } };
+  | { kind: "done"; data: { latest_turn?: number; backup_model?: string } };
 
 // For a tool, text is its name. A chat loaded again has no inputs or answers.
 export type ToolLine = { kind: "tool"; text: string; inputs?: Data; answer?: Data };
-export type Line = { kind: "user" | "genie" | "error"; text: string } | ToolLine;
+export type Line = { kind: "user" | "genie" | "error" | "note"; text: string } | ToolLine;
 
 /** The events of one answer, as they arrive. A piece may stop anywhere, even inside a letter. */
 export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<ChatEvent> {
@@ -46,8 +46,13 @@ export function addEvent(lines: Line[], event: ChatEvent): Line[] {
     case "error":
       return [...lines, { kind: "error", text: event.data }];
     case "moved_on": // the page loads the newer chat
-    case "done":
       return lines;
+    case "done": {
+      const name = event.data.backup_model;
+      if (!name || lines.some((line) => line.kind === "note")) return lines;
+      const text = `Genie's main AI model has used up its free answers for today, so its backup (${name}) is answering now.`;
+      return [...lines, { kind: "note", text }];
+    }
   }
 }
 

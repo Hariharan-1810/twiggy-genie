@@ -16,6 +16,7 @@ from app.browser_rules import BrowserRules
 from app.config import Settings, get_settings
 from app.errors import NotFound, Refused
 from app.genie.api import router as genie_router
+from app.genie.backup import ModelWithBackup
 from app.genie.model import GeminiModel
 from app.mcp_server import create_mcp_app, mcp
 
@@ -31,14 +32,18 @@ mcp_app = create_mcp_app()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
-    """Start the MCP server and the connection to the AI model with the app, and stop them too."""
+    """Start the MCP server and the connections to the AI models with the app, and stop them too."""
     settings = get_settings()
     key = settings.gemini_api_key.get_secret_value()
-    model = GeminiModel(key, settings.genie_model) if key else None
-    app.state.genie_model = model
+    names = [settings.genie_model, settings.genie_backup_model]
+    models = [GeminiModel(key, name) for name in names if key and name]
+    # Without a key there is no model, and without a backup's name only the main one.
+    app.state.genie_model = (
+        ModelWithBackup(*models) if len(models) == 2 else next(iter(models), None)
+    )
     async with mcp.session_manager.run():
         yield
-    if model:
+    for model in models:
         await model.close()
 
 

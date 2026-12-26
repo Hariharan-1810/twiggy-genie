@@ -159,3 +159,12 @@ describe("more edges", () => {
     expect(needsYes([preview, tool("place_order", { error: "Not ordered." })])).toBe(preview);
   });
 });
+
+test("the first answer from the backup model adds one note, and no more", () => {
+  const byBackup: ChatEvent = { kind: "done", data: { latest_turn: 8, backup_model: "gemini-x" } };
+  const lines = linesAfter({ kind: "words", data: "Hi" }, byBackup, byBackup);
+
+  expect(lines.filter((line) => line.kind === "note")).toHaveLength(1);
+  expect(lines.at(-1)?.text).toContain("gemini-x");
+  expect(linesAfter({ kind: "done", data: { latest_turn: 8 } })).toHaveLength(1);
+});

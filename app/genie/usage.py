@@ -15,6 +15,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.config import get_settings
 from app.db import get_engine
+from app.genie.backup import ORDER_ANYWAY
 from app.genie.model import TRY_AGAIN, Model, ModelUnavailable, Reply, SendWords
 from app.models import ModelCall
 
@@ -48,9 +49,9 @@ def why_not_now(session: Session, user_id: uuid.UUID) -> str | None:
     ).one()
     settings = get_settings()
     if theirs >= settings.genie_calls_per_user_per_day:
-        return "You've used up your Genie answers for today. Please come back tomorrow."
+        return f"You've used up your Genie answers for today. {ORDER_ANYWAY}"
     if everyone >= settings.genie_calls_per_day:
-        return "Genie has used up today's answers for everyone. Please come back tomorrow."
+        return f"Genie has used up today's answers for everyone. {ORDER_ANYWAY}"
     return None
 
 
@@ -60,6 +61,7 @@ class LimitedModel:
     def __init__(self, model: Model, user_id: uuid.UUID) -> None:
         self._model = model
         self._user_id = user_id
+        self.backup_used: str | None = None  # the backup model's name, once it has answered
 
     async def ask(
         self,
@@ -79,6 +81,8 @@ class LimitedModel:
                 await run_in_threadpool(self._record, FAILED)
                 raise
             await run_in_threadpool(self._record, reply)
+            if reply.is_backup:
+                self.backup_used = reply.model
             return reply
         except ModelUnavailable:
             raise
