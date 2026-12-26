@@ -41,7 +41,7 @@ def sign_up(session: Session, email: str, password: str, profile: ProfileInput) 
 
 
 def create_eval_user(session: Session, profile: EvalProfile) -> User:
-    """A fresh user for the contest's automated tests. It has no way to log in.
+    """A fresh user for a guest or the contest's automated tests, without an email or password.
 
     Anyone can call this, so it also clears out old test users. Otherwise they would
     slowly fill our free database.
@@ -95,6 +95,15 @@ def create_key(session: Session, user_id: uuid.UUID, kind: KeyKind) -> str:
     key = f"tg_{secrets.token_urlsafe(32)}"
     session.add(ApiToken(user_id=user_id, token_hash=_hash_key(key), kind=kind))
     return key
+
+
+def mcp_key_made_at(session: Session, user_id: uuid.UUID) -> datetime | None:
+    """When the working key for AI apps was made. We can't show the key: only its hash is stored."""
+    return session.scalar(
+        select(ApiToken.created_at).where(
+            ApiToken.user_id == user_id, ApiToken.kind == "mcp", ApiToken.revoked_at.is_(None)
+        )
+    )
 
 
 def find_key(session: Session, key: str) -> ApiToken | None:

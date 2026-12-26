@@ -6,8 +6,8 @@ would refuse to read.
 """
 
 import uuid
-from collections.abc import Sequence
-from typing import Literal
+from collections.abc import Mapping, Sequence
+from typing import Any, Literal
 
 from google.genai import types
 from pydantic import BaseModel
@@ -29,6 +29,8 @@ class Said(BaseModel):
 
     kind: Literal["user", "genie", "tool"]
     text: str  # for a tool, its name
+    inputs: dict[str, Any] | None = None  # for a tool, what the model sent
+    answer: dict[str, Any] | None = None  # and what our server answered
 
 
 def save_turn(session: Session, user_id: uuid.UUID, messages: Sequence[types.Content]) -> int:
@@ -81,8 +83,9 @@ def forget(session: Session, user_id: uuid.UUID) -> None:
 
 
 def as_shown(messages: Sequence[types.Content]) -> list[Said]:
-    """The chat in the order it happened, without the tools' answers or the model's thoughts."""
-    lines = []
+    """The chat in the order it happened, without the model's thoughts."""
+    lines: list[Said] = []
+    calls: dict[str | None, Said] = {}  # by id, to give each one its answer
     for message in messages:
         parts = message.parts or []
         # The model's words arrive in pieces, and are kept that way. They come before its tools.
@@ -90,9 +93,21 @@ def as_shown(messages: Sequence[types.Content]) -> list[Said]:
         if words:
             lines.append(Said(kind="user" if message.role == "user" else "genie", text=words))
         for part in parts:
-            if part.function_call:
-                lines.append(Said(kind="tool", text=part.function_call.name or ""))
+            if call := part.function_call:
+                calls[call.id] = Said(kind="tool", text=call.name or "", inputs=call.args or {})
+                lines.append(calls[call.id])
+            elif (answer := part.function_response) and answer.id in calls:
+                calls[answer.id].answer = _without_address(answer.response or {})
     return lines
+
+
+def _without_address(answer: Mapping[str, Any]) -> dict[str, Any]:
+    """A saved answer only has a note for the model where the address was. See for_model."""
+    return {
+        name: _without_address(value) if isinstance(value, Mapping) else value
+        for name, value in answer.items()
+        if name != "delivery_address"
+    }
 
 
 def waiting_id(messages: Sequence[types.Content]) -> str | None:

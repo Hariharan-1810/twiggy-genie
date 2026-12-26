@@ -1,7 +1,7 @@
 // Calls to our own server. The login cookie goes along by itself.
 
 export type Profile = {
-  email: string;
+  email: string | null; // a guest has none
   diet: string;
   allergens: string[];
   city: string;
@@ -20,6 +20,9 @@ export type Cart = {
 };
 
 export type Order = {
+  order_id: string;
+  placed_at: string;
+  items: Dish[];
   restaurant_name: string;
   status: string;
   minutes_left: number;
@@ -38,6 +41,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Sent to the whole page when the server doesn't know this login any more. */
+export const LOGGED_OUT = "logged-out";
+
 export async function call(method: string, path: string, body?: unknown): Promise<Response> {
   let reply: Response;
   try {
@@ -51,6 +57,7 @@ export async function call(method: string, path: string, body?: unknown): Promis
   } catch {
     throw new ApiError(0, "Can't reach Twiggy. Check your internet and try again.");
   }
+  if (reply.status === 401) dispatchEvent(new Event(LOGGED_OUT));
   if (!reply.ok) throw new ApiError(reply.status, await reason(reply));
   return reply;
 }

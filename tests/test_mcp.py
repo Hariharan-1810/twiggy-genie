@@ -1,6 +1,8 @@
 """The MCP server, tested over real HTTP with the official MCP client."""
 
+import json
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Literal
 
 import httpx2
@@ -270,6 +272,19 @@ async def test_every_search_filter_changes_what_is_found(server: str) -> None:
         for name, value in filters.items():
             found = await use(client, "search_restaurants", **{name: value})
             assert found["restaurants"] != everything["restaurants"], name
+
+
+async def test_the_guide_on_the_website_lists_the_real_tools_and_inputs(server: str) -> None:
+    guide = json.loads((Path(__file__).parent.parent / "web/src/tools.json").read_text("utf-8"))
+    shown = {tool["name"]: tool["inputs"] for group in guide for tool in group["tools"]}
+    async with connect(server, new_token(server)) as client:
+        tools = (await client.list_tools()).tools
+
+    assert set(shown) == {tool.name for tool in tools}
+    for tool in tools:
+        required = set(tool.input_schema.get("required", []))
+        assert set(shown[tool.name]) == set(tool.input_schema["properties"]), tool.name
+        assert {n for n, one in shown[tool.name].items() if one["needed"]} == required, tool.name
 
 
 async def test_an_allergy_we_cannot_check_is_explained_to_the_ai(server: str) -> None:

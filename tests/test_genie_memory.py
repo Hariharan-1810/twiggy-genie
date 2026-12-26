@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.genie import memory
+from app.genie.tools import for_model
 from app.models import ChatTurn, User
 from tests.test_models import add
 
@@ -132,6 +133,39 @@ def test_words_before_a_tool_are_shown_before_it() -> None:
     parts = [types.Part(text="Let me check."), types.Part(function_call=call)]
     shown = memory.as_shown([types.Content(role="model", parts=parts)])
     assert [line.kind for line in shown] == ["genie", "tool"]
+
+
+def test_a_tool_is_shown_with_what_was_sent_and_answered() -> None:
+    """So a reload keeps the details, the dish cards and the order that waits for a yes."""
+    calls = [
+        types.FunctionCall(id=dish, name="add_to_cart", args={"dish_id": dish}) for dish in "AB"
+    ]
+    answers = [
+        types.FunctionResponse(id="B", name="add_to_cart", response={"error": "Not added."}),
+        types.FunctionResponse(id="A", name="add_to_cart", response={"total_rupees": 100}),
+    ]
+    first, second = memory.as_shown(
+        [
+            types.Content(role="model", parts=[types.Part(function_call=call) for call in calls]),
+            types.Content(role="user", parts=[types.Part(function_response=a) for a in answers]),
+        ]
+    )
+
+    assert (first.inputs, first.answer) == ({"dish_id": "A"}, {"total_rupees": 100})
+    assert (second.inputs, second.answer) == ({"dish_id": "B"}, {"error": "Not added."})
+
+
+def test_the_note_that_hides_the_address_from_the_ai_is_not_shown_to_people() -> None:
+    placed = {"order": {"delivery_address": "12 MG Road", "total_rupees": 100}}
+    call = types.FunctionCall(id="A", name="place_order", args={})
+    kept = types.FunctionResponse(id="A", name="place_order", response=for_model(placed))
+    (shown,) = memory.as_shown(
+        [
+            types.Content(role="model", parts=[types.Part(function_call=call)]),
+            types.Content(role="user", parts=[types.Part(function_response=kept)]),
+        ]
+    )
+    assert shown.answer == {"order": {"total_rupees": 100}}
 
 
 def test_long_answers_of_older_turns_are_left_out(db: Session) -> None:

@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, delete, func, select
+from sqlalchemy import Engine, delete, event, func, select
 from sqlalchemy.orm import Session
 
 from app import orders
@@ -17,7 +17,7 @@ from app.db import get_session
 from app.errors import NotFound, Refused
 from app.main import app
 from app.models import CartItem, Dish, Order, Profile, Restaurant, User
-from app.orders import cancel_order, place_order, preview_order, track_order
+from app.orders import cancel_order, list_orders, place_order, preview_order, track_order
 from tests.shop import make_person, open_market
 
 START = datetime(2026, 12, 24, 12, 0, tzinfo=UTC)
@@ -393,6 +393,44 @@ def test_two_adds_at_once_never_mix_restaurants(
         assert len(session.scalars(places).all()) == 1
 
 
+# --- All my orders ---
+
+
+def test_my_orders_come_newest_first_with_a_status_each(
+    db: Session, person: Profile, clock: Clock
+) -> None:
+    old = order_now(db, person, "DOSA", 2)
+    clock.forward(hours=2)
+    cancelled = order_now(db, person, "IDLI")
+    cancel_order(db, person, str(cancelled.order_id))
+    clock.forward(minutes=1)
+    new = order_now(db, person, "PIZZA")
+    order_now(db, make_person(db), "DOSA")  # someone else's
+
+    mine = list_orders(db, person)
+
+    assert [one.order_id for one in mine] == [new.order_id, cancelled.order_id, old.order_id]
+    assert [one.status for one in mine] == ["PLACED", "CANCELLED", "DELIVERED"]
+    assert mine[2] == track_order(db, person, str(old.order_id)), "the same facts as one order"
+
+
+def test_a_long_history_is_cut_and_asks_the_database_only_three_times(
+    db: Session, person: Profile, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(orders, "MOST_LISTED", 2)
+    for _ in range(3):
+        order_now(db, person)
+        clock.forward(minutes=1)
+    asked = []
+    listener = lambda *args: asked.append(args[2])  # noqa: E731
+    event.listen(db.connection(), "before_cursor_execute", listener)
+
+    assert len(list_orders(db, person)) == 2
+
+    assert len(asked) == 3
+    assert list_orders(db, make_person(db)) == []
+
+
 # --- The web API ---
 
 
@@ -421,6 +459,7 @@ def test_a_whole_order_over_the_web(db: Session) -> None:
         order_id = placed.json()["order"]["order_id"]
         assert client.get(f"/api/orders/{order_id}").json()["status"] == "PLACED"
         assert client.get("/api/orders/latest").json()["order_id"] == order_id
+        assert [one["order_id"] for one in client.get("/api/orders").json()] == [order_id]
         assert client.post(f"/api/orders/{order_id}/cancel").json()["status"] == "CANCELLED"
         assert client.get("/api/orders/nope").status_code == 404
     finally:
@@ -448,6 +487,7 @@ def test_over_the_web_nobody_reaches_someone_elses_cart_or_order(db: Session) ->
         order_id = placed.json()["order"]["order_id"]
         assert theirs.get(f"/api/orders/{order_id}").status_code == 404
         assert theirs.get("/api/orders/latest").json() is None
+        assert theirs.get("/api/orders").json() == []
         assert theirs.post(f"/api/orders/{order_id}/cancel").status_code == 404
         assert mine.get(f"/api/orders/{order_id}").json()["status"] == "PLACED"
     finally:

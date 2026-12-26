@@ -1,5 +1,6 @@
 """The web API. The rules live in the other files; this is only the doorway."""
 
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Response
@@ -48,6 +49,10 @@ class ProfileOut(BaseModel):
 
 class TokenOut(BaseModel):
     token: str
+
+
+class AboutToken(BaseModel):
+    made_at: datetime | None
 
 
 class CartChange(BaseModel):
@@ -117,6 +122,12 @@ def sign_up(body: SignUp, session: SessionDep, response: Response) -> ProfileOut
     return _log_in(session, user, response)
 
 
+@router.post("/guest", status_code=201, dependencies=[limit("guest", 10)])
+def start_as_guest(body: EvalProfile, session: SessionDep, response: Response) -> ProfileOut:
+    """Try Genie without an email. The account is deleted after 2 days, like the test users."""
+    return _log_in(session, accounts.create_eval_user(session, body), response)
+
+
 @router.post("/login", dependencies=[limit("login", 10)])
 def log_in(body: LogIn, session: SessionDep, response: Response) -> ProfileOut:
     user = accounts.check_password(session, body.email, body.password)
@@ -142,6 +153,12 @@ def change_profile(body: ProfileInput, caller: WebUser, session: SessionDep) -> 
     accounts.save_profile(session, caller.user_id, body)
     session.commit()
     return _profile(session, session.get_one(User, caller.user_id))
+
+
+@router.get("/mcp-token")
+def about_mcp_token(caller: WebUser, session: SessionDep) -> AboutToken:
+    """Is there a key for AI assistants, and since when? The key itself is never shown again."""
+    return AboutToken(made_at=accounts.mcp_key_made_at(session, caller.user_id))
 
 
 @router.post("/mcp-token")
@@ -209,9 +226,15 @@ def place_order(body: PlaceOrder, person: Person, session: SessionDep) -> PlaceR
     return result
 
 
+@router.get("/orders")
+def list_orders(person: Person, session: SessionDep) -> list[OrderOut]:
+    """The newest first: those on their way, and the past ones."""
+    return orders.list_orders(session, person)
+
+
 @router.get("/orders/latest")
 def latest_order(person: Person, session: SessionDep) -> OrderOut | None:
-    """For the page beside the chat. Someone who never ordered gets null, not an error."""
+    """Someone who never ordered gets null, not an error."""
     try:
         return orders.track_order(session, person)
     except NotFound:

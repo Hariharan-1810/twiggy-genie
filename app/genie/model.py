@@ -36,6 +36,10 @@ class UsedUp(ModelUnavailable):
     """This model has no free answers left today."""
 
 
+class Busy(ModelUnavailable):
+    """This model got too many questions this minute."""
+
+
 @dataclass
 class Reply:
     message: types.Content  # keep it exactly as it is: it may hold a hidden signature
@@ -43,7 +47,7 @@ class Reply:
     input_tokens: int
     output_tokens: int
     seconds: float
-    is_backup: bool = False  # the main model had used up its day
+    is_backup: bool = False  # the main model had reached a limit
 
     @property
     def tool_calls(self) -> list[types.FunctionCall]:
@@ -65,9 +69,14 @@ class Model(Protocol):
 
 class GeminiModel:
     def __init__(
-        self, key: str, name: str, transport: httpx2.AsyncBaseTransport | None = None
+        self,
+        key: str,
+        name: str,
+        waits_its_turn: bool = True,  # False when a backup can answer at once
+        transport: httpx2.AsyncBaseTransport | None = None,
     ) -> None:
         self._name = name
+        self._waits_its_turn = waits_its_turn
         self._gemini = genai.Client(
             api_key=key,
             http_options=types.HttpOptions(
@@ -99,6 +108,8 @@ class GeminiModel:
             try:
                 return await self._ask_once(messages, config, on_words)
             except errors.ClientError as error:
+                if not self._waits_its_turn:
+                    raise
                 await _wait_our_turn(error)
                 return await self._ask_once(messages, config, on_words)
         except errors.APIError as error:
@@ -161,7 +172,7 @@ async def _wait_our_turn(error: errors.ClientError) -> None:
 def _explain(error: errors.APIError) -> ModelUnavailable:
     if error.code != 429:
         return ModelUnavailable(TRY_AGAIN)
-    return UsedUp(DONE_FOR_TODAY) if _is_daily(error) else ModelUnavailable(TOO_BUSY)
+    return UsedUp(DONE_FOR_TODAY) if _is_daily(error) else Busy(TOO_BUSY)
 
 
 def _is_daily(error: errors.APIError) -> bool:

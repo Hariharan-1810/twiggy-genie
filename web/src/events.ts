@@ -1,5 +1,7 @@
 // The chat's logic, apart from the screen: read the live answer and turn it into lines.
 
+import type { Dish } from "./api";
+
 type Data = Record<string, unknown>;
 
 export type ChatEvent =
@@ -8,8 +10,8 @@ export type ChatEvent =
   | { kind: "tool_finished"; data: { name: string; answer: Data } }
   | { kind: "done"; data: { latest_turn?: number; backup_model?: string } };
 
-// For a tool, text is its name. A chat loaded again has no inputs or answers.
-export type ToolLine = { kind: "tool"; text: string; inputs?: Data; answer?: Data };
+// For a tool, text is its name.
+export type ToolLine = { kind: "tool"; text: string; inputs?: Data | null; answer?: Data | null };
 export type Line = { kind: "user" | "genie" | "error" | "note"; text: string } | ToolLine;
 
 /** The events of one answer, as they arrive. A piece may stop anywhere, even inside a letter. */
@@ -50,10 +52,16 @@ export function addEvent(lines: Line[], event: ChatEvent): Line[] {
     case "done": {
       const name = event.data.backup_model;
       if (!name || lines.some((line) => line.kind === "note")) return lines;
-      const text = `Genie's main AI model has used up its free answers for today, so its backup (${name}) is answering now.`;
+      const text = `Genie's main AI model has reached its free limit, so its backup (${name}) is answering now.`;
       return [...lines, { kind: "note", text }];
     }
   }
+}
+
+/** The dishes in the latest preview. The question about a big order is about the same ones. */
+export function askedAbout(lines: Line[]): Dish[] {
+  const preview = lines.findLast((line) => line.kind === "tool" && line.answer?.confirmation_id);
+  return ((preview as ToolLine | undefined)?.answer?.items ?? []) as Dish[];
 }
 
 /** The preview that waits for the user's yes, if there is one. The server checks this again. */

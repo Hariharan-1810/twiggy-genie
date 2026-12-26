@@ -8,6 +8,7 @@ import hashlib
 import json
 import secrets
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from math import ceil
 from typing import Literal
@@ -33,6 +34,7 @@ from app.models import Order, OrderConfirmation, OrderItem, Profile, Restaurant
 
 CONFIRMATION_LASTS = timedelta(minutes=10)
 ASK_AGAIN_ABOVE = 2000  # rupees, set by the contest brief
+MOST_LISTED = 30
 
 # Seconds after ordering. The later steps depend on the cooking and travel time.
 ACCEPTED_AFTER = 20
@@ -143,6 +145,13 @@ def place_order(session: Session, person: Profile, confirmation_id: str) -> Plac
 def track_order(session: Session, person: Profile, order_id: str | None = None) -> OrderOut:
     """One order, or the latest one when no id is given."""
     return _describe(session, _find_order(session, person, order_id))
+
+
+def list_orders(session: Session, person: Profile) -> list[OrderOut]:
+    """This person's orders, the newest first."""
+    mine = select(Order).where(Order.user_id == person.user_id)
+    newest = session.scalars(mine.order_by(Order.placed_at.desc()).limit(MOST_LISTED)).all()
+    return _describe_all(session, newest)
 
 
 def cancel_order(session: Session, person: Profile, order_id: str) -> OrderOut:
@@ -275,14 +284,32 @@ def _find_order(
 
 
 def _describe(session: Session, order: Order) -> OrderOut:
+    return _describe_all(session, [order])[0]
+
+
+def _describe_all(session: Session, orders: Sequence[Order]) -> list[OrderOut]:
+    """Two questions to the database, however many orders there are."""
+    if not orders:
+        return []
+    names = select(Restaurant.id, Restaurant.name).where(
+        Restaurant.id.in_({order.restaurant_id for order in orders})
+    )
+    name_of = {place_id: name for place_id, name in session.execute(names)}
+    lines: dict[uuid.UUID, list[OrderItem]] = {order.id: [] for order in orders}
+    items = select(OrderItem).where(OrderItem.order_id.in_(lines)).order_by(OrderItem.dish_id)
+    for item in session.scalars(items):
+        lines[item.order_id].append(item)
+    return [_as_shown(order, name_of[order.restaurant_id], lines[order.id]) for order in orders]
+
+
+def _as_shown(order: Order, restaurant_name: str, items: Sequence[OrderItem]) -> OrderOut:
     status = _status(order)
     finished = status in ("DELIVERED", "CANCELLED")
-    items = select(OrderItem).where(OrderItem.order_id == order.id).order_by(OrderItem.dish_id)
     return OrderOut(
         order_id=order.id,
         status=status,
         minutes_left=0 if finished else ceil((_whole_trip(order) - _seconds_since(order)) / 60),
-        restaurant_name=session.get_one(Restaurant, order.restaurant_id).name,
+        restaurant_name=restaurant_name,
         items=[
             OrderLine(
                 dish_id=item.dish_id,
@@ -290,7 +317,7 @@ def _describe(session: Session, order: Order) -> OrderOut:
                 quantity=item.quantity,
                 price_rupees=item.price_rupees,
             )
-            for item in session.scalars(items)
+            for item in items
         ],
         total_rupees=order.total_rupees,
         delivery_address=order.delivery_address,

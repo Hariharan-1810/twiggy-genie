@@ -1,0 +1,34 @@
+/* The pages after login, apart from Genie */
+.own-key { display: grid; gap: 1rem; max-width: 880px; padding: 1.6rem; border-radius: 28px; }
+.own-key h3 { font-size: 1.15rem; }
+.own-key h3:not(:first-child) { margin-top: 0.8rem; padding-top: 1.4rem; border-top: 1px solid var(--edge); }
+.page .part { padding-top: 2.5rem; }
+.page h1 ~ .part > h2 { font-size: clamp(1.5rem, 3vw, 2rem); }
+
+.filters { display: grid; grid-template-columns: 1fr 9rem auto; gap: 0.4rem; padding: 0.45rem; border-radius: 24px; }
+.filters input { border-color: transparent !important; }
+.filters button { border-radius: 18px; }
+.cuisines { display: flex; gap: 0.45rem; margin: 1rem -1rem 1.2rem; padding: 0.2rem 1rem; overflow-x: auto; scrollbar-width: none; }
+.cuisines button { flex: none; min-height: 40px; border-radius: 99px; }
+.cuisines [aria-pressed="true"] { border-color: transparent; background: var(--text); color: var(--ground); }
+.places, .history { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0.9rem; }
+.places button { width: 100%; height: 100%; display: grid; gap: 0.3rem; place-content: start stretch; padding: 1.2rem 1.3rem; border-radius: 26px; background: var(--glass); text-align: left; font-weight: 450; transition: translate 0.2s, border-color 0.2s; }
+.places button:hover:enabled { translate: 0 -3px; border-color: var(--accent); background: var(--glass); }
+.places .top, .few > span { display: flex; justify-content: space-between; gap: 1rem; }
+.places strong { font-size: 1.2rem; letter-spacing: -0.02em; }
+.few { display: grid; gap: 0.25rem; margin-top: 0.7rem; padding-top: 0.8rem; border-top: 1px solid var(--edge); font-size: 0.94rem; }
+.few > span > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.more { margin-top: 0.7rem; color: var(--accent); font-weight: 600; font-size: 0.94rem; }
+
+.menu li { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 0.2rem 0.85rem; padding: 0.75rem 0; border-top: 1px solid var(--edge); font-variant-numeric: tabular-nums; }
+.menu .unsafe { opacity: 0.62; }
+
+.history > li { display: flex; flex-direction: column; gap: 0.5rem; padding: 1.2rem 1.3rem; border-radius: 26px; }
+.history header, .history li > div { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.history li > div { margin-top: auto; padding-top: 0.7rem; }
+.history button { min-height: 40px; border-radius: 99px; }
+.stamp.gone { color: var(--quiet); }
+@media (max-width: 599px) {
+  .filters { grid-template-columns: 1fr auto; }
+  .filters [name="query"] { grid-column: 1 / -1; }
+}

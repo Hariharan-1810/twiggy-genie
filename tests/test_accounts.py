@@ -186,6 +186,66 @@ def test_logging_out_on_one_device_logs_out_a_lost_phone_too(asha: TestClient, d
     assert works(others), "nobody else is logged out"
 
 
+def test_the_page_can_say_when_the_key_was_made_but_never_shows_it_again(asha: TestClient) -> None:
+    assert asha.get("/api/mcp-token").json() == {"made_at": None}
+
+    key = asha.post("/api/mcp-token").json()["token"]
+    shown = asha.get("/api/mcp-token")
+
+    made = datetime.fromisoformat(shown.json()["made_at"])
+    assert abs(datetime.now(UTC) - made) < timedelta(minutes=1)
+    assert key not in shown.text
+    # An AI has no business here, and nor has someone who isn't logged in.
+    assert browser().get("/api/mcp-token", headers=bearer(key)).status_code == 403
+    assert browser().get("/api/mcp-token").status_code == 401
+
+
+GUEST = {"diet": "veg", "allergens": ["peanut"], "city": "Pune"}
+
+
+def test_a_guest_starts_without_an_email_and_is_logged_in(client: TestClient) -> None:
+    response = client.post("/api/guest", json=GUEST)
+
+    assert response.status_code == 201
+    assert response.json() == GUEST | {
+        "email": None,
+        "address": "City centre, Pune",
+        "budget": 500,
+    }
+    assert client.get("/api/profile").json() == response.json()
+    assert "HttpOnly" in response.headers["set-cookie"]
+
+
+def test_every_guest_is_a_new_person_and_can_change_their_profile(client: TestClient) -> None:
+    first, second = browser(), browser()
+    for guest in (first, second):
+        guest.post("/api/guest", json=GUEST)
+    changed = GUEST | {"address": "12 MG Road", "budget": 900, "allergens": ["egg"]}
+
+    assert first.put("/api/profile", json=changed).status_code == 200
+
+    assert second.get("/api/profile").json()["allergens"] == ["peanut"]
+
+
+def test_old_guests_are_deleted_like_the_test_users(client: TestClient, db: Session) -> None:
+    client.post("/api/guest", json=GUEST)
+    db.execute(update(User).values(created_at=datetime.now(UTC) - timedelta(days=3)))
+
+    browser().post("/api/guest", json=GUEST)
+
+    assert db.scalar(select(func.count()).select_from(User)) == 1
+
+
+@pytest.mark.parametrize("body", [{}, GUEST | {"allergens": None}, GUEST | {"diet": "vegan"}])
+def test_a_guest_must_answer_the_safety_questions(client: TestClient, body: Any) -> None:
+    assert client.post("/api/guest", json=body).status_code == 422
+
+
+def test_one_visitor_cannot_make_guests_without_end(client: TestClient) -> None:
+    replies = [client.post("/api/guest", json=GUEST).status_code for _ in range(11)]
+    assert replies == [201] * 10 + [429]
+
+
 def test_a_login_ends_after_30_days(asha: TestClient, db: Session) -> None:
     day = timedelta(days=1)
     db.execute(update(ApiToken).values(created_at=datetime.now(UTC) - 29 * day))

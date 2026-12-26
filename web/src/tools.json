@@ -1,0 +1,143 @@
+[
+  {
+    "group": "Find",
+    "tools": [
+      {
+        "name": "search_restaurants",
+        "what": "Finds dishes in your city.",
+        "check": "Hides every dish that isn’t safe for you.",
+        "inputs": {
+          "query": {
+            "about": "Words in the dish name, like “paneer biryani”",
+            "needed": false
+          },
+          "cuisine": {
+            "about": "The kind of food, like Chinese",
+            "needed": false
+          },
+          "restaurant_name": {
+            "about": "Only this restaurant",
+            "needed": false
+          },
+          "veg_only": {
+            "about": "Only vegetarian dishes",
+            "needed": false
+          },
+          "max_price": {
+            "about": "Highest price of one dish, in rupees",
+            "needed": false
+          },
+          "min_rating": {
+            "about": "Lowest rating of the restaurant",
+            "needed": false
+          },
+          "max_eta_minutes": {
+            "about": "Longest delivery time",
+            "needed": false
+          },
+          "min_spice": {
+            "about": "From 1 to 5. Spicy means 4 or more",
+            "needed": false
+          },
+          "max_spice": {
+            "about": "From 1 to 5. Mild means 2 or less",
+            "needed": false
+          },
+          "without_allergens": {
+            "about": "Allergies you only said in the chat",
+            "needed": false
+          }
+        }
+      },
+      {
+        "name": "get_menu",
+        "what": "Shows one restaurant’s whole menu.",
+        "check": "Marks unsafe dishes, and says why.",
+        "inputs": {
+          "restaurant_id": {
+            "about": "From the search",
+            "needed": true
+          },
+          "without_allergens": {
+            "about": "Allergies you only said in the chat",
+            "needed": false
+          }
+        }
+      }
+    ]
+  },
+  {
+    "group": "Fill the cart",
+    "tools": [
+      {
+        "name": "add_to_cart",
+        "what": "Sets how many of a dish you want.",
+        "check": "Refuses an unsafe dish or a closed restaurant.",
+        "inputs": {
+          "dish_id": {
+            "about": "From the search or a menu",
+            "needed": true
+          },
+          "quantity": {
+            "about": "How many in total, up to 50. 0 removes the dish",
+            "needed": true
+          },
+          "replace_cart": {
+            "about": "Start a new cart, to switch restaurant",
+            "needed": false
+          }
+        }
+      },
+      {
+        "name": "view_cart",
+        "what": "Shows what is in the cart.",
+        "check": "Always the real cart, not the AI’s memory.",
+        "inputs": {}
+      }
+    ]
+  },
+  {
+    "group": "Order",
+    "tools": [
+      {
+        "name": "preview_order",
+        "what": "Shows the final order and its total.",
+        "check": "Gives a confirmation id for exactly this cart. It lasts 10 minutes.",
+        "inputs": {}
+      },
+      {
+        "name": "place_order",
+        "what": "Places the order.",
+        "check": "Above ₹2,000 or your budget, it asks for a second yes.",
+        "inputs": {
+          "confirmation_id": {
+            "about": "From the preview. It works once",
+            "needed": true
+          }
+        }
+      },
+      {
+        "name": "track_order",
+        "what": "Tells you where the order is.",
+        "check": "Shows only your own orders.",
+        "inputs": {
+          "order_id": {
+            "about": "Without it, the latest order",
+            "needed": false
+          }
+        }
+      },
+      {
+        "name": "cancel_order",
+        "what": "Cancels an order.",
+        "check": "Only until it is out for delivery.",
+        "inputs": {
+          "order_id": {
+            "about": "The order to cancel",
+            "needed": true
+          }
+        }
+      }
+    ]
+  }
+]

@@ -55,6 +55,14 @@ def why_not_now(session: Session, user_id: uuid.UUID) -> str | None:
     return None
 
 
+def answers_left(session: Session) -> int:
+    """How many more requests to the model our own limit allows today, for everyone."""
+    used = session.scalar(
+        select(func.count()).where(ModelCall.created_at > datetime.now(UTC) - A_DAY)
+    )
+    return max(0, get_settings().genie_calls_per_day - (used or 0))
+
+
 class LimitedModel:
     """The model for one user. It checks the limits before every question and counts it after."""
 

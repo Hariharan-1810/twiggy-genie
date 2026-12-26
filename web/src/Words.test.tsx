@@ -17,3 +17,9 @@ test("a bold word that is still arriving shows no stars", () => {
 test("other text stays as it is, and can't add code to the page", () => {
   expect(shown("2 * 3 dosas\n<script>")).toBe("2 * 3 dosas\n&lt;script&gt;");
 });
+
+test("a star or a dash at the start of a line becomes a bullet", () => {
+  expect(shown("Two:\n* **Dosa**\n  - Idli\n2 * 3")).toBe(
+    "Two:\n• <strong>Dosa</strong>\n  • Idli\n2 * 3",
+  );
+});

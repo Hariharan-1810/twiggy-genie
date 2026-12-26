@@ -14,8 +14,8 @@ const ALLERGENS = {
 };
 const NONE = "none";
 
-/** What Genie needs to know to choose safely. Sign up and the profile page share it. */
-export function ProfileFields({ profile }: { profile?: Profile }) {
+/** What our server needs to keep a person safe. The first page asks only this. */
+export function FoodFields({ profile }: { profile?: Profile }) {
   // Nothing is chosen at first: "not answered" must never be read as "no allergies".
   const [allergens, setAllergens] = useState(
     profile ? (profile.allergens.length ? profile.allergens : [NONE]) : [],
@@ -29,32 +29,22 @@ export function ProfileFields({ profile }: { profile?: Profile }) {
 
   return (
     <>
-      <div className="pair">
-        <label>
-          Diet
-          <select name="diet" defaultValue={profile?.diet ?? ""} required>
-            <option value="" disabled>
-              Choose
-            </option>
-            {Object.entries(DIETS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Usual budget (₹)
-          <input
-            name="budget"
-            type="number"
-            min={1}
-            max={1000000}
-            defaultValue={profile?.budget ?? 500}
-            required
-          />
-        </label>
-      </div>
+      <fieldset>
+        <legend>Your diet</legend>
+        {Object.entries(DIETS).map(([value, label]) => (
+          <label key={value} className="chip">
+            <input
+              type="radio"
+              name="diet"
+              value={value}
+              defaultChecked={profile?.diet === value}
+              required
+            />
+            <span className={`food-mark ${value === "eggetarian" ? "egg" : value}`} />
+            {label}
+          </label>
+        ))}
+      </fieldset>
       <fieldset>
         <legend>Allergies</legend>
         {Object.entries({ [NONE]: "No allergies", ...ALLERGENS }).map(([value, label]) => (
@@ -73,17 +63,34 @@ export function ProfileFields({ profile }: { profile?: Profile }) {
           <small>Cashews and almonds count as tree nuts. Add them too if you avoid those.</small>
         )}
       </fieldset>
+      <label>
+        City
+        <select name="city" defaultValue={profile?.city ?? "Bengaluru"}>
+          {CITIES.map((city) => (
+            <option key={city}>{city}</option>
+          ))}
+        </select>
+      </label>
+    </>
+  );
+}
+
+/** Everything in a profile. Sign up and the profile page share it. */
+export function ProfileFields({ profile }: { profile?: Profile }) {
+  return (
+    <>
+      <FoodFields profile={profile} />
       <div className="pair">
         <label>
-          City
-          <select name="city" defaultValue={profile?.city ?? ""} required>
-            <option value="" disabled>
-              Choose
-            </option>
-            {CITIES.map((city) => (
-              <option key={city}>{city}</option>
-            ))}
-          </select>
+          Usual budget (₹)
+          <input
+            name="budget"
+            type="number"
+            min={1}
+            max={1000000}
+            defaultValue={profile?.budget ?? 500}
+            required
+          />
         </label>
         <label>
           Delivery address
@@ -101,13 +108,19 @@ export function ProfileFields({ profile }: { profile?: Profile }) {
   );
 }
 
-export function readProfile(form: FormData) {
+export function readFood(form: FormData) {
   if (!form.has("allergens")) throw new Error("Choose your allergies, or “No allergies”.");
   return {
     diet: form.get("diet"),
-    budget: Number(form.get("budget")),
     allergens: form.getAll("allergens").filter((one) => one !== NONE),
     city: form.get("city"),
+  };
+}
+
+export function readProfile(form: FormData) {
+  return {
+    ...readFood(form),
+    budget: Number(form.get("budget")),
     address: form.get("address"),
   };
 }

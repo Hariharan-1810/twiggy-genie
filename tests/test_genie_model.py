@@ -9,7 +9,7 @@ import pytest
 from google.genai import types
 
 from app.genie import model as model_module
-from app.genie.model import GeminiModel, ModelUnavailable, Reply
+from app.genie.model import TOO_BUSY, Busy, GeminiModel, ModelUnavailable, Reply
 
 HELLO = [types.Content(role="user", parts=[types.Part(text="hello")])]
 TOOL = types.FunctionDeclaration(
@@ -59,12 +59,13 @@ class Google:
         return answer
 
 
-async def ask(google: Google, words: list[str] | None = None) -> Reply:
+async def ask(google: Google, words: list[str] | None = None, waits_its_turn: bool = True) -> Reply:
     async def on_words(text: str) -> None:
         if words is not None:
             words.append(text)
 
-    gemini = GeminiModel("secret-key", "some-model", transport=httpx2.MockTransport(google))
+    transport = httpx2.MockTransport(google)
+    gemini = GeminiModel("secret-key", "some-model", waits_its_turn, transport)
     return await gemini.ask("Be nice.", HELLO, [TOOL], on_words)
 
 
@@ -173,6 +174,15 @@ async def test_no_waiting_when_it_would_take_too_long(
     with pytest.raises(ModelUnavailable):
         await ask(google)
 
+    assert waits == []
+    assert len(google.requests) == 1
+
+
+@pytest.mark.anyio
+async def test_a_model_with_a_backup_says_it_is_busy_at_once(waits: list[float]) -> None:
+    google = Google(limit_reached("PerMinute"))
+    with pytest.raises(Busy, match=TOO_BUSY):
+        await ask(google, waits_its_turn=False)
     assert waits == []
     assert len(google.requests) == 1
 

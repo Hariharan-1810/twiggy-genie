@@ -6,7 +6,15 @@ import pytest
 from google.genai import types
 
 from app.genie.backup import BOTH_USED_UP, TRY_MAIN_AGAIN_AFTER, ModelWithBackup
-from app.genie.model import DONE_FOR_TODAY, TRY_AGAIN, ModelUnavailable, Reply, UsedUp
+from app.genie.model import (
+    DONE_FOR_TODAY,
+    TOO_BUSY,
+    TRY_AGAIN,
+    Busy,
+    ModelUnavailable,
+    Reply,
+    UsedUp,
+)
 from tests.fake_model import FakeModel, says
 
 pytestmark = pytest.mark.anyio
@@ -56,6 +64,17 @@ async def test_a_used_up_model_is_left_alone_for_a_while_and_then_tried_again() 
     assert words(await ask(model)) == "main is back"
 
 
+async def test_a_busy_model_does_not_keep_the_user_waiting() -> None:
+    """Many people in one minute: the backup answers now, and the main one the next time."""
+    main = FakeModel(Busy(TOO_BUSY), says("main again"))
+    model = ModelWithBackup(main, FakeModel(says("backup")))
+
+    first, second = await ask(model), await ask(model)
+
+    assert (words(first), first.is_backup) == ("backup", True)
+    assert (words(second), second.is_backup) == ("main again", False)
+
+
 async def test_both_used_up_says_so_and_how_to_order_anyway() -> None:
     model = ModelWithBackup(FakeModel(UsedUp("x")), FakeModel(UsedUp("y")))
 
@@ -64,6 +83,7 @@ async def test_both_used_up_says_so_and_how_to_order_anyway() -> None:
 
     assert str(problem.value) == BOTH_USED_UP
     assert "your own AI" in BOTH_USED_UP
+    assert "Connect page" in BOTH_USED_UP, "that is where the key is made"
 
 
 async def test_any_other_problem_does_not_use_the_backup() -> None:

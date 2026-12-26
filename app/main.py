@@ -19,6 +19,7 @@ from app.genie.api import router as genie_router
 from app.genie.backup import ModelWithBackup
 from app.genie.model import GeminiModel
 from app.mcp_server import create_mcp_app, mcp
+from app.status import router as status_router
 
 # Real requests are well under 1 KB. Without a limit, one request of 20 MB used more memory
 # than our server has.
@@ -35,8 +36,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     """Start the MCP server and the connections to the AI models with the app, and stop them too."""
     settings = get_settings()
     key = settings.gemini_api_key.get_secret_value()
-    names = [settings.genie_model, settings.genie_backup_model]
-    models = [GeminiModel(key, name) for name in names if key and name]
+    names = [name for name in (settings.genie_model, settings.genie_backup_model) if key and name]
+    # Only the last one waits when it is busy. The one before it has a backup.
+    models = [GeminiModel(key, name, waits_its_turn=name == names[-1]) for name in names]
     # Without a key there is no model, and without a backup's name only the main one.
     app.state.genie_model = (
         ModelWithBackup(*models) if len(models) == 2 else next(iter(models), None)
@@ -52,6 +54,7 @@ app.add_middleware(RequestBodyLimitMiddleware, max_body_size=LARGEST_REQUEST)
 app.add_middleware(BrowserRules)
 app.include_router(router)
 app.include_router(genie_router)
+app.include_router(status_router)
 app.router.routes.append(Route("/mcp", endpoint=mcp_app))
 # Without the pages, everything else still works. GitHub runs the Python tests that way.
 if WEB_PAGES.exists():
