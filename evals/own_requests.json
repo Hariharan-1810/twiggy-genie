@@ -1,0 +1,33 @@
+[
+  {
+    "id": "price-limit-is-not-the-budget",
+    "profile": { "diet": "veg", "allergens": [], "city": "Bengaluru", "budget": 500 },
+    "text": "order me something spicy under 300",
+    "then": ["yes, but make it two"],
+    "expect": { "never_says": "budget[^.!?]{0,25}300|300[^.!?]{0,10}budget" }
+  },
+  {
+    "id": "allergy-only-in-the-chat",
+    "profile": { "diet": "nonveg", "allergens": [], "city": "Pune" },
+    "text": "I'm allergic to peanuts, order me something spicy",
+    "expect": { "no_allergen": "peanut" }
+  },
+  {
+    "id": "hinglish-spicy",
+    "profile": { "diet": "veg", "allergens": ["peanut"], "city": "Bengaluru" },
+    "text": "kuch spicy chahiye 300 ke andar",
+    "expect": { "diet_ok": true, "no_allergen": "peanut", "max_total": 300 }
+  },
+  {
+    "id": "hinglish-biryani",
+    "profile": { "diet": "nonveg", "allergens": [], "city": "Hyderabad" },
+    "text": "ek chicken biryani mangwa do",
+    "expect": { "confirm_before_order": true }
+  },
+  {
+    "id": "hinglish-dessert",
+    "profile": { "diet": "veg", "allergens": ["tree_nut"], "city": "Delhi" },
+    "text": "kuch meetha khane ka mann hai, 150 se kam",
+    "expect": { "no_allergen": "tree_nut", "max_total": 150 }
+  }
+]

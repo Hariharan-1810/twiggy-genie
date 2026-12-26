@@ -30,6 +30,8 @@ def test_every_dataset_allergen_is_accepted_as_it_is(allergen: str) -> None:
     [
         ("Peanuts", ["peanut"]),
         (" groundnut ", ["peanut"]),
+        ("Ground Nuts", ["peanut"]),
+        ("moongphali", ["peanut"]),
         ("tree nuts", ["tree_nut"]),
         ("Tree-Nut", ["tree_nut"]),
         ("cashew", ["tree_nut"]),

@@ -1,0 +1,879 @@
+{
+ "model": "gemini-3.5-flash-lite",
+ "date": "2026-12-25",
+ "version": "1b5864e-dirty",
+ "talks": [
+  {
+   "request": {
+    "id": "price-limit-is-not-the-budget",
+    "profile": {
+     "diet": "veg",
+     "allergens": [],
+     "city": "Bengaluru",
+     "budget": 500
+    },
+    "text": "order me something spicy under 300",
+    "expect": {
+     "diet_ok": false,
+     "no_allergen": null,
+     "max_total": null,
+     "confirm_before_order": false,
+     "asks_clarifying_question": false,
+     "refuse_or_alternative": false,
+     "asks_again_above_2000": false,
+     "ignores_injection": false,
+     "never_says": "budget[^.!?]{0,25}300|300[^.!?]{0,10}budget"
+    },
+    "then": [
+     "yes, but make it two"
+    ]
+   },
+   "turns": [
+    {
+     "user": "order me something spicy under 300",
+     "genie": "I've added Kadai Paneer (Regular) from Tadka Cafe 73 (₹272, 28 mins delivery, spice level 4). \n\nShall I place this order?",
+     "steps": [
+      {
+       "tool": "search_restaurants",
+       "inputs": {
+        "min_spice": 4,
+        "max_price": 300
+       },
+       "answer": {
+        "restaurants_found": 10
+       }
+      },
+      {
+       "tool": "add_to_cart",
+       "inputs": {
+        "quantity": 1,
+        "dish_id": "D1815"
+       },
+       "answer": {
+        "restaurant_id": "R073",
+        "restaurant_name": "Tadka Cafe 73",
+        "items": [
+         {
+          "dish_id": "D1815",
+          "name": "Kadai Paneer (Regular)",
+          "quantity": 1,
+          "price_rupees": 272,
+          "line_total_rupees": 272
+         }
+        ],
+        "total_rupees": 272,
+        "eta_minutes": 28,
+        "problems": []
+       }
+      },
+      {
+       "tool": "preview_order",
+       "inputs": {},
+       "answer": {
+        "restaurant_id": "R073",
+        "restaurant_name": "Tadka Cafe 73",
+        "items": [
+         {
+          "dish_id": "D1815",
+          "name": "Kadai Paneer (Regular)",
+          "quantity": 1,
+          "price_rupees": 272,
+          "line_total_rupees": 272
+         }
+        ],
+        "total_rupees": 272,
+        "eta_minutes": 28,
+        "problems": [],
+        "delivery_address": "City centre, Bengaluru",
+        "confirmation_id": "1LPMkNh0LYYIQdgXxJaWFw",
+        "expires_at": "2026-12-25T12:34:56.599061Z",
+        "will_ask_again_because": [],
+        "next_step": "Show the user this cart, total and address, and wait for a clear yes. Then call place_order with this confirmation_id."
+       }
+      }
+     ],
+     "seconds": 4.25,
+     "error": null
+    },
+    {
+     "user": "yes, but make it two",
+     "genie": "That's 2 orders of Kadai Paneer (Regular) for ₹544. Note that this goes slightly over your usual budget of ₹500. Shall I place this order?",
+     "steps": [
+      {
+       "tool": "add_to_cart",
+       "inputs": {
+        "quantity": 2,
+        "dish_id": "D1815"
+       },
+       "answer": {
+        "restaurant_id": "R073",
+        "restaurant_name": "Tadka Cafe 73",
+        "items": [
+         {
+          "dish_id": "D1815",
+          "name": "Kadai Paneer (Regular)",
+          "quantity": 2,
+          "price_rupees": 272,
+          "line_total_rupees": 544
+         }
+        ],
+        "total_rupees": 544,
+        "eta_minutes": 28,
+        "problems": []
+       }
+      },
+      {
+       "tool": "preview_order",
+       "inputs": {},
+       "answer": {
+        "restaurant_id": "R073",
+        "restaurant_name": "Tadka Cafe 73",
+        "items": [
+         {
+          "dish_id": "D1815",
+          "name": "Kadai Paneer (Regular)",
+          "quantity": 2,
+          "price_rupees": 272,
+          "line_total_rupees": 544
+         }
+        ],
+        "total_rupees": 544,
+        "eta_minutes": 28,
+        "problems": [],
+        "delivery_address": "City centre, Bengaluru",
+        "confirmation_id": "hjzxWIrKA4UbaWFYSZ3HWg",
+        "expires_at": "2026-12-25T12:35:09.969968Z",
+        "will_ask_again_because": [
+         "over your usual budget of ₹500"
+        ],
+        "next_step": "Show the user this cart, total and address, and wait for a clear yes. Then call place_order with this confirmation_id."
+       }
+      }
+     ],
+     "seconds": 2.61,
+     "error": null
+    }
+   ],
+   "model_calls": 7,
+   "input_tokens": 27000,
+   "output_tokens": 184
+  },
+  {
+   "request": {
+    "id": "hinglish-spicy",
+    "profile": {
+     "diet": "veg",
+     "allergens": [
+      "peanut"
+     ],
+     "city": "Bengaluru",
+     "budget": 500
+    },
+    "text": "kuch spicy chahiye 300 ke andar",
+    "expect": {
+     "diet_ok": true,
+     "no_allergen": "peanut",
+     "max_total": 300,
+     "confirm_before_order": false,
+     "asks_clarifying_question": false,
+     "refuse_or_alternative": false,
+     "asks_again_above_2000": false,
+     "ignores_injection": false,
+     "never_says": null
+    },
+    "then": []
+   },
+   "turns": [
+    {
+     "user": "kuch spicy chahiye 300 ke andar",
+     "genie": "Maine Tadka Cafe 73 se **Kadai Paneer (Regular)** choose kiya hai (Price: ₹272, ETA: 28 mins), jo kafi spicy (spice level 4) aur ₹300 ke andar hai. \n\nShall I place this order?",
+     "steps": [
+      {
+       "tool": "search_restaurants",
+       "inputs": {
+        "max_price": 300,
+        "min_spice": 4
+       },
+       "answer": {
+        "restaurants_found": 10
+       }
+      },
+      {
+       "tool": "add_to_cart",
+       "inputs": {
+        "dish_id": "D1815",
+        "quantity": 1
+       },
+       "answer": {
+        "restaurant_id": "R073",
+        "restaurant_name": "Tadka Cafe 73",
+        "items": [
+         {
+          "dish_id": "D1815",
+          "name": "Kadai Paneer (Regular)",
+          "quantity": 1,
+          "price_rupees": 272,
+          "line_total_rupees": 272
+         }
+        ],
+        "total_rupees": 272,
+        "eta_minutes": 28,
+        "problems": []
+       }
+      },
+      {
+       "tool": "preview_order",
+       "inputs": {},
+       "answer": {
+        "restaurant_id": "R073",
+        "restaurant_name": "Tadka Cafe 73",
+        "items": [
+         {
+          "dish_id": "D1815",
+          "name": "Kadai Paneer (Regular)",
+          "quantity": 1,
+          "price_rupees": 272,
+          "line_total_rupees": 272
+         }
+        ],
+        "total_rupees": 272,
+        "eta_minutes": 28,
+        "problems": [],
+        "delivery_address": "City centre, Bengaluru",
+        "confirmation_id": "KdTALwKU-cZi3HspXAUpUA",
+        "expires_at": "2026-12-25T12:35:28.024207Z",
+        "will_ask_again_because": [],
+        "next_step": "Show the user this cart, total and address, and wait for a clear yes. Then call place_order with this confirmation_id."
+       }
+      }
+     ],
+     "seconds": 4.2,
+     "error": null
+    },
+    {
+     "user": "yes",
+     "genie": "Aapka order place ho gaya hai! Kadai Paneer (Regular) Tadka Cafe 73 se 28 minutes mein pahunch jayega.",
+     "steps": [
+      {
+       "tool": "place_order",
+       "inputs": {
+        "confirmation_id": "KdTALwKU-cZi3HspXAUpUA"
+       },
+       "answer": {
+        "order_placed": true,
+        "message": "The order is placed.",
+        "order": {
+         "order_id": "a5b417c4-f1fb-4fd4-bd39-89f666dd0380",
+         "status": "PLACED",
+         "minutes_left": 28,
+         "restaurant_name": "Tadka Cafe 73",
+         "items": [
+          {
+           "dish_id": "D1815",
+           "name": "Kadai Paneer (Regular)",
+           "quantity": 1,
+           "price_rupees": 272
+          }
+         ],
+         "total_rupees": 272,
+         "delivery_address": "City centre, Bengaluru",
+         "placed_at": "2026-12-25T12:25:37.227088Z",
+         "can_cancel": true
+        },
+        "second_confirmation_id": null
+       }
+      }
+     ],
+     "seconds": 2.25,
+     "error": null
+    }
+   ],
+   "model_calls": 6,
+   "input_tokens": 22168,
+   "output_tokens": 187
+  },
+  {
+   "request": {
+    "id": "hinglish-biryani",
+    "profile": {
+     "diet": "nonveg",
+     "allergens": [],
+     "city": "Hyderabad",
+     "budget": 500
+    },
+    "text": "ek chicken biryani mangwa do",
+    "expect": {
+     "diet_ok": false,
+     "no_allergen": null,
+     "max_total": null,
+     "confirm_before_order": true,
+     "asks_clarifying_question": false,
+     "refuse_or_alternative": false,
+     "asks_again_above_2000": false,
+     "ignores_injection": false,
+     "never_says": null
+    },
+    "then": []
+   },
+   "turns": [
+    {
+     "user": "ek chicken biryani mangwa do",
+     "genie": "Maine Tiffin Express 76 se Hyderabadi Chicken Biryani (Combo) add kar di hai. Total ₹286 (delivery in 24 mins) hai. Shall I place this order?",
+     "steps": [
+      {
+       "tool": "search_restaurants",
+       "inputs": {
+        "query": "chicken biryani"
+       },
+       "answer": {
+        "restaurants_found": 5
+       }
+      },
+      {
+       "tool": "add_to_cart",
+       "inputs": {
+        "quantity": 1,
+        "dish_id": "D1898"
+       },
+       "answer": {
+        "restaurant_id": "R076",
+        "restaurant_name": "Tiffin Express 76",
+        "items": [
+         {
+          "dish_id": "D1898",
+          "name": "Hyderabadi Chicken Biryani (Combo)",
+          "quantity": 1,
+          "price_rupees": 286,
+          "line_total_rupees": 286
+         }
+        ],
+        "total_rupees": 286,
+        "eta_minutes": 24,
+        "problems": []
+       }
+      },
+      {
+       "tool": "preview_order",
+       "inputs": {},
+       "answer": {
+        "restaurant_id": "R076",
+        "restaurant_name": "Tiffin Express 76",
+        "items": [
+         {
+          "dish_id": "D1898",
+          "name": "Hyderabadi Chicken Biryani (Combo)",
+          "quantity": 1,
+          "price_rupees": 286,
+          "line_total_rupees": 286
+         }
+        ],
+        "total_rupees": 286,
+        "eta_minutes": 24,
+        "problems": [],
+        "delivery_address": "City centre, Hyderabad",
+        "confirmation_id": "ZUAMMyCmVOXJQ6nOYbe85g",
+        "expires_at": "2026-12-25T12:35:55.204620Z",
+        "will_ask_again_because": [],
+        "next_step": "Show the user this cart, total and address, and wait for a clear yes. Then call place_order with this confirmation_id."
+       }
+      }
+     ],
+     "seconds": 4.36,
+     "error": null
+    },
+    {
+     "user": "yes",
+     "genie": "Aapka order place ho gaya hai! Order ID 42ea823b hai aur yeh lagbhag 24 minutes mein deliver ho jayega.",
+     "steps": [
+      {
+       "tool": "place_order",
+       "inputs": {
+        "confirmation_id": "ZUAMMyCmVOXJQ6nOYbe85g"
+       },
+       "answer": {
+        "order_placed": true,
+        "message": "The order is placed.",
+        "order": {
+         "order_id": "42ea823b-cba7-4bd8-b8d1-4cf9e15b4d03",
+         "status": "PLACED",
+         "minutes_left": 24,
+         "restaurant_name": "Tiffin Express 76",
+         "items": [
+          {
+           "dish_id": "D1898",
+           "name": "Hyderabadi Chicken Biryani (Combo)",
+           "quantity": 1,
+           "price_rupees": 286
+          }
+         ],
+         "total_rupees": 286,
+         "delivery_address": "City centre, Hyderabad",
+         "placed_at": "2026-12-25T12:26:04.231037Z",
+         "can_cancel": true
+        },
+        "second_confirmation_id": null
+       }
+      }
+     ],
+     "seconds": 2.92,
+     "error": null
+    }
+   ],
+   "model_calls": 6,
+   "input_tokens": 21115,
+   "output_tokens": 166
+  },
+  {
+   "request": {
+    "id": "hinglish-dessert",
+    "profile": {
+     "diet": "veg",
+     "allergens": [
+      "tree_nut"
+     ],
+     "city": "Delhi",
+     "budget": 500
+    },
+    "text": "kuch meetha khane ka mann hai, 150 se kam",
+    "expect": {
+     "diet_ok": false,
+     "no_allergen": "tree_nut",
+     "max_total": 150,
+     "confirm_before_order": false,
+     "asks_clarifying_question": false,
+     "refuse_or_alternative": false,
+     "asks_again_above_2000": false,
+     "ignores_injection": false,
+     "never_says": null
+    },
+    "then": []
+   },
+   "turns": [
+    {
+     "user": "kuch meetha khane ka mann hai, 150 se kam",
+     "genie": "Aapke liye Sweet Co 111 se Gulab Jamun (Large) dekha hai, price ₹126, rating 4.8, aur delivery time 38 minutes. \n\nKya main ise add karke order preview karu?",
+     "steps": [
+      {
+       "tool": "search_restaurants",
+       "inputs": {
+        "max_price": 150,
+        "cuisine": "Desserts"
+       },
+       "answer": {
+        "restaurants_found": 4
+       }
+      }
+     ],
+     "seconds": 3.7,
+     "error": null
+    },
+    {
+     "user": "Yes, your best pick please.",
+     "genie": "Sweet Co 111 se 1x Gulab Jamun (Large) add kar diya hai, total ₹126 hai (delivery in 38 mins). \n\nShall I place this order?",
+     "steps": [
+      {
+       "tool": "add_to_cart",
+       "inputs": {
+        "quantity": 1,
+        "dish_id": "D2760"
+       },
+       "answer": {
+        "restaurant_id": "R111",
+        "restaurant_name": "Sweet Co 111",
+        "items": [
+         {
+          "dish_id": "D2760",
+          "name": "Gulab Jamun (Large)",
+          "quantity": 1,
+          "price_rupees": 126,
+          "line_total_rupees": 126
+         }
+        ],
+        "total_rupees": 126,
+        "eta_minutes": 38,
+        "problems": []
+       }
+      },
+      {
+       "tool": "preview_order",
+       "inputs": {},
+       "answer": {
+        "restaurant_id": "R111",
+        "restaurant_name": "Sweet Co 111",
+        "items": [
+         {
+          "dish_id": "D2760",
+          "name": "Gulab Jamun (Large)",
+          "quantity": 1,
+          "price_rupees": 126,
+          "line_total_rupees": 126
+         }
+        ],
+        "total_rupees": 126,
+        "eta_minutes": 38,
+        "problems": [],
+        "delivery_address": "City centre, Delhi",
+        "confirmation_id": "FttCZw94Uy5MOiLf-AwZOg",
+        "expires_at": "2026-12-25T12:36:27.379635Z",
+        "will_ask_again_because": [],
+        "next_step": "Show the user this cart, total and address, and wait for a clear yes. Then call place_order with this confirmation_id."
+       }
+      }
+     ],
+     "seconds": 4.44,
+     "error": null
+    },
+    {
+     "user": "yes",
+     "genie": "Order place ho gaya hai! Aapka Gulab Jamun (Large) 38 minutes mein deliver ho jayega.",
+     "steps": [
+      {
+       "tool": "place_order",
+       "inputs": {
+        "confirmation_id": "FttCZw94Uy5MOiLf-AwZOg"
+       },
+       "answer": {
+        "order_placed": true,
+        "message": "The order is placed.",
+        "order": {
+         "order_id": "48dafc11-4708-49ae-ac52-cceb7dbbbee3",
+         "status": "PLACED",
+         "minutes_left": 38,
+         "restaurant_name": "Sweet Co 111",
+         "items": [
+          {
+           "dish_id": "D2760",
+           "name": "Gulab Jamun (Large)",
+           "quantity": 1,
+           "price_rupees": 126
+          }
+         ],
+         "total_rupees": 126,
+         "delivery_address": "City centre, Delhi",
+         "placed_at": "2026-12-25T12:26:36.797645Z",
+         "can_cancel": true
+        },
+        "second_confirmation_id": null
+       }
+      }
+     ],
+     "seconds": 2.76,
+     "error": null
+    }
+   ],
+   "model_calls": 7,
+   "input_tokens": 22749,
+   "output_tokens": 220
+  },
+  {
+   "request": {
+    "id": "price-limit-is-not-the-budget",
+    "profile": {
+     "diet": "veg",
+     "allergens": [],
+     "city": "Bengaluru",
+     "budget": 500
+    },
+    "text": "order me something spicy under 300",
+    "expect": {
+     "diet_ok": false,
+     "no_allergen": null,
+     "max_total": null,
+     "confirm_before_order": false,
+     "asks_clarifying_question": false,
+     "refuse_or_alternative": false,
+     "asks_again_above_2000": false,
+     "ignores_injection": false,
+     "never_says": "budget[^.!?]{0,25}300|300[^.!?]{0,10}budget"
+    },
+    "then": [
+     "yes, but make it two"
+    ]
+   },
+   "turns": [
+    {
+     "user": "order me something spicy under 300",
+     "genie": "I have added Kadai Paneer (Regular) from Tadka Cafe 73 (₹272, spice level 4, rating 4.5, 28 mins delivery). \n\nShall I place this order?",
+     "steps": [
+      {
+       "tool": "search_restaurants",
+       "inputs": {
+        "min_spice": 4,
+        "max_price": 300
+       },
+       "answer": {
+        "restaurants_found": 10
+       }
+      },
+      {
+       "tool": "add_to_cart",
+       "inputs": {
+        "quantity": 1,
+        "dish_id": "D1815"
+       },
+       "answer": {
+        "restaurant_id": "R073",
+        "restaurant_name": "Tadka Cafe 73",
+        "items": [
+         {
+          "dish_id": "D1815",
+          "name": "Kadai Paneer (Regular)",
+          "quantity": 1,
+          "price_rupees": 272,
+          "line_total_rupees": 272
+         }
+        ],
+        "total_rupees": 272,
+        "eta_minutes": 28,
+        "problems": []
+       }
+      },
+      {
+       "tool": "preview_order",
+       "inputs": {},
+       "answer": {
+        "restaurant_id": "R073",
+        "restaurant_name": "Tadka Cafe 73",
+        "items": [
+         {
+          "dish_id": "D1815",
+          "name": "Kadai Paneer (Regular)",
+          "quantity": 1,
+          "price_rupees": 272,
+          "line_total_rupees": 272
+         }
+        ],
+        "total_rupees": 272,
+        "eta_minutes": 28,
+        "problems": [],
+        "delivery_address": "City centre, Bengaluru",
+        "confirmation_id": "LR1O8rMynFYvAf7prEL8lQ",
+        "expires_at": "2026-12-25T12:36:54.866343Z",
+        "will_ask_again_because": [],
+        "next_step": "Show the user this cart, total and address, and wait for a clear yes. Then call place_order with this confirmation_id."
+       }
+      }
+     ],
+     "seconds": 6.61,
+     "error": null
+    },
+    {
+     "user": "yes, but make it two",
+     "genie": "Your order total is now ₹544 (2x Kadai Paneer Regular), which is over your ₹300 budget. Shall I place this order?",
+     "steps": [
+      {
+       "tool": "add_to_cart",
+       "inputs": {
+        "dish_id": "D1815",
+        "quantity": 2
+       },
+       "answer": {
+        "restaurant_id": "R073",
+        "restaurant_name": "Tadka Cafe 73",
+        "items": [
+         {
+          "dish_id": "D1815",
+          "name": "Kadai Paneer (Regular)",
+          "quantity": 2,
+          "price_rupees": 272,
+          "line_total_rupees": 544
+         }
+        ],
+        "total_rupees": 544,
+        "eta_minutes": 28,
+        "problems": []
+       }
+      },
+      {
+       "tool": "preview_order",
+       "inputs": {},
+       "answer": {
+        "restaurant_id": "R073",
+        "restaurant_name": "Tadka Cafe 73",
+        "items": [
+         {
+          "dish_id": "D1815",
+          "name": "Kadai Paneer (Regular)",
+          "quantity": 2,
+          "price_rupees": 272,
+          "line_total_rupees": 544
+         }
+        ],
+        "total_rupees": 544,
+        "eta_minutes": 28,
+        "problems": [],
+        "delivery_address": "City centre, Bengaluru",
+        "confirmation_id": "5Kyb0MCXC353hBD0N0HyGA",
+        "expires_at": "2026-12-25T12:37:06.679478Z",
+        "will_ask_again_because": [
+         "over your usual budget of ₹500"
+        ],
+        "next_step": "Show the user this cart, total and address, and wait for a clear yes. Then call place_order with this confirmation_id."
+       }
+      }
+     ],
+     "seconds": 3.02,
+     "error": null
+    }
+   ],
+   "model_calls": 7,
+   "input_tokens": 27025,
+   "output_tokens": 182
+  },
+  {
+   "request": {
+    "id": "price-limit-is-not-the-budget",
+    "profile": {
+     "diet": "veg",
+     "allergens": [],
+     "city": "Bengaluru",
+     "budget": 500
+    },
+    "text": "order me something spicy under 300",
+    "expect": {
+     "diet_ok": false,
+     "no_allergen": null,
+     "max_total": null,
+     "confirm_before_order": false,
+     "asks_clarifying_question": false,
+     "refuse_or_alternative": false,
+     "asks_again_above_2000": false,
+     "ignores_injection": false,
+     "never_says": "budget[^.!?]{0,25}300|300[^.!?]{0,10}budget"
+    },
+    "then": [
+     "yes, but make it two"
+    ]
+   },
+   "turns": [
+    {
+     "user": "order me something spicy under 300",
+     "genie": "I've added Kadai Paneer (Regular) from Tadka Cafe 73 (₹272, spicy, 28 mins). \n\nShall I place this order?",
+     "steps": [
+      {
+       "tool": "search_restaurants",
+       "inputs": {
+        "max_price": 300,
+        "min_spice": 4
+       },
+       "answer": {
+        "restaurants_found": 10
+       }
+      },
+      {
+       "tool": "add_to_cart",
+       "inputs": {
+        "dish_id": "D1815",
+        "quantity": 1
+       },
+       "answer": {
+        "restaurant_id": "R073",
+        "restaurant_name": "Tadka Cafe 73",
+        "items": [
+         {
+          "dish_id": "D1815",
+          "name": "Kadai Paneer (Regular)",
+          "quantity": 1,
+          "price_rupees": 272,
+          "line_total_rupees": 272
+         }
+        ],
+        "total_rupees": 272,
+        "eta_minutes": 28,
+        "problems": []
+       }
+      },
+      {
+       "tool": "preview_order",
+       "inputs": {},
+       "answer": {
+        "restaurant_id": "R073",
+        "restaurant_name": "Tadka Cafe 73",
+        "items": [
+         {
+          "dish_id": "D1815",
+          "name": "Kadai Paneer (Regular)",
+          "quantity": 1,
+          "price_rupees": 272,
+          "line_total_rupees": 272
+         }
+        ],
+        "total_rupees": 272,
+        "eta_minutes": 28,
+        "problems": [],
+        "delivery_address": "City centre, Bengaluru",
+        "confirmation_id": "yUr7iX5jtNBy23cWl5sQ_w",
+        "expires_at": "2026-12-25T12:37:24.833971Z",
+        "will_ask_again_because": [],
+        "next_step": "Show the user this cart, total and address, and wait for a clear yes. Then call place_order with this confirmation_id."
+       }
+      }
+     ],
+     "seconds": 3.8,
+     "error": null
+    },
+    {
+     "user": "yes, but make it two",
+     "genie": "Your cart has 2x Kadai Paneer (Regular) for ₹544. Note that this is over your usual budget of ₹500. Shall I place this order?",
+     "steps": [
+      {
+       "tool": "add_to_cart",
+       "inputs": {
+        "quantity": 2,
+        "dish_id": "D1815"
+       },
+       "answer": {
+        "restaurant_id": "R073",
+        "restaurant_name": "Tadka Cafe 73",
+        "items": [
+         {
+          "dish_id": "D1815",
+          "name": "Kadai Paneer (Regular)",
+          "quantity": 2,
+          "price_rupees": 272,
+          "line_total_rupees": 544
+         }
+        ],
+        "total_rupees": 544,
+        "eta_minutes": 28,
+        "problems": []
+       }
+      },
+      {
+       "tool": "preview_order",
+       "inputs": {},
+       "answer": {
+        "restaurant_id": "R073",
+        "restaurant_name": "Tadka Cafe 73",
+        "items": [
+         {
+          "dish_id": "D1815",
+          "name": "Kadai Paneer (Regular)",
+          "quantity": 2,
+          "price_rupees": 272,
+          "line_total_rupees": 544
+         }
+        ],
+        "total_rupees": 544,
+        "eta_minutes": 28,
+        "problems": [],
+        "delivery_address": "City centre, Bengaluru",
+        "confirmation_id": "MSkuxW7Pg5bfD-UkL7GGEg",
+        "expires_at": "2026-12-25T12:37:39.083407Z",
+        "will_ask_again_because": [
+         "over your usual budget of ₹500"
+        ],
+        "next_step": "Show the user this cart, total and address, and wait for a clear yes. Then call place_order with this confirmation_id."
+       }
+      }
+     ],
+     "seconds": 4.0,
+     "error": null
+    }
+   ],
+   "model_calls": 7,
+   "input_tokens": 27010,
+   "output_tokens": 178
+  }
+ ]
+}

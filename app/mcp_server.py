@@ -40,6 +40,7 @@ from app.catalogue import (
     SearchFilters,
     SearchResult,
     VegOnly,
+    WithoutAllergens,
 )
 from app.config import get_settings
 from app.db import get_engine
@@ -129,6 +130,7 @@ def search_restaurants(
     max_eta_minutes: MaxEta = None,
     min_spice: MinSpice = None,
     max_spice: MaxSpice = None,
+    without_allergens: WithoutAllergens = [],  # noqa: B006 (never changed)
 ) -> SearchResult:
     """Find dishes the user can safely eat, in restaurants in their city.
 
@@ -146,18 +148,22 @@ def search_restaurants(
         max_eta_minutes=max_eta_minutes,
         min_spice=min_spice,
         max_spice=max_spice,
+        without_allergens=without_allergens,
     )
     with _as_caller() as (session, person):
         return catalogue.search_restaurants(session, person, filters)
 
 
-def get_menu(restaurant_id: RestaurantId) -> Menu:
+def get_menu(
+    restaurant_id: RestaurantId,
+    without_allergens: WithoutAllergens = [],  # noqa: B006 (never changed)
+) -> Menu:
     """Show every dish of one restaurant. Only dishes marked safe_for_you can be ordered.
 
     The restaurant must also have accepting_orders and delivers_to_you true.
     """
     with _as_caller() as (session, person):
-        return catalogue.get_menu(session, person, restaurant_id)
+        return catalogue.get_menu(session, person, restaurant_id, without_allergens)
 
 
 def add_to_cart(dish_id: DishId, quantity: Quantity, replace_cart: ReplaceCart = False) -> CartOut:

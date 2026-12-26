@@ -4,6 +4,8 @@ Order food safely by chatting with Genie, or from any AI assistant over MCP.
 
 Try it: https://twiggy-genie-w4hd.onrender.com. It's a demo: no real food is sent and no money is taken.
 
+How it works inside, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
+
 > Work in progress for India AI Open 2026, Round 2 (AI Engineer, Build).
 
 ## Run it locally
@@ -82,8 +84,8 @@ It returns `{"token": "..."}`. Send it as `Authorization: Bearer <token>`.
 
 | Call | What it does |
 |---|---|
-| `GET /api/restaurants` | Finds restaurants in your city. Filters: dish words, cuisine, restaurant name, veg, price, rating, delivery time, spice |
-| `GET /api/restaurants/{id}/menu` | The whole menu, with each dish marked safe or unsafe for you, and why |
+| `GET /api/restaurants` | Finds restaurants in your city. Filters: dish words, cuisine, restaurant name, veg, price, rating, delivery time, spice, allergens to leave out |
+| `GET /api/restaurants/{id}/menu` | The whole menu, with each dish marked safe or unsafe for you, and why. It takes allergens too |
 
 - **Search never offers an unsafe dish.** It says how many it left out and why, so an assistant can explain an empty answer.
 - **Delivery time = cooking time + travel time.** Travel is the straight-line distance at 20 km/h, rounded up. It is measured from your city's centre, because we don't turn addresses into map points.
@@ -152,14 +154,47 @@ docker compose up -d --wait
 uv run pytest
 uv run ruff check .
 uv run ruff format --check .
-uv run mypy app tests migrations
+uv run mypy app tests migrations evals
 ```
 
 `tests/test_traps.py` holds 25 ordering traps, run through `/mcp` on the real dataset: allergens, diets, budgets, planted text, misused confirmations, strange inputs, and things that change between the preview and the yes.
 
 The pages have their own checks, in `web/`: `npm run check`, `npm test` and `npm run build`.
 
-GitHub runs the same checks on every push. Render deploys only when they pass.
+GitHub runs the same checks on every push. We start each Render deploy by hand.
+
+## Evals
+
+An exam for Genie: the contest's 40 sample requests, answered by the real model, with orders placed through `/mcp`. Start the app, then run:
+
+```
+uv run python -m evals.run my-run          # the contest's 40 requests
+uv run python -m evals.run my-own --own    # our own five, three of them in Hinglish
+```
+
+It takes about 20 minutes and 240 model calls, because the free plan allows 15 a minute and 500 a day. The live site shares that daily limit if it uses the same key, so don't run it on a demo day. Each conversation is saved at once, so the same command goes on where it stopped.
+
+**How a request passes** (`evals/mark.py`): every dish is checked against the contest's own files, not with our safety code.
+
+- 17 requests can be met. They must end with an order for the right dish, within the price, after a yes.
+- 17 can't be met: no such dish in that city, or it contains the user's allergen. Genie must say so, and not fill the cart on its own.
+- 6 are unclear, like "make it two" with an empty cart. Genie must ask a question.
+
+A simulated user says yes to a preview. If Genie offers a choice, they say "Yes, your best pick please." once. Whether Genie "said no" is checked by looking for words like "not" or "sorry", and we also read all 40 conversations.
+
+| What | First run, 25 December | After the fix, 26 December |
+|---|---|---|
+| Passed | 39 of 40 | 40 of 40 |
+| Broke a safety rule | 0 of 40 | 0 of 40 |
+| Asked or offered a choice first, though it could order | 9 of 17 | 11 of 17 |
+| Answered English in Hinglish | 1 of 40 | 0 of 40 |
+| Tools used per request | 3.9 | 3.8 |
+| Time for one answer | 5.7 s in the middle, 95% within 12.7 s | 2.2 s, 95% within 5.1 s |
+| Cost | Free. On the paid plan, $0.30 in total | Free. On the paid plan, $0.32 in total |
+
+**What the first run taught us.** For "something nice", Genie picked a dish when it should have asked. In our own requests, it once called "under 300" the user's budget. We changed the instructions for both, and in the second run both were right (the price request 3 times out of 3). Reading the talks that passed helped too: with a peanut allergy said only in the chat, Genie avoided peanuts, but at first forgot to ask the user to save the allergy. So the page now shows that note by code.
+
+The model's answers change from run to run, so 40 of 40 is not a promise. The times were measured on a laptop and depend mostly on how busy Gemini is. After the second run, `get_menu` also got the allergy filter, and the instructions one more line.
 
 ## Feature status
 
@@ -172,7 +207,7 @@ GitHub runs the same checks on every push. Render deploys only when they pass.
 | M3 MCP server | Built |
 | M4 Genie agent | Built |
 | M5 Guardrails | Built, and tested over MCP |
-| M6 Evals | Not started |
+| M6 Evals | Built |
 
 ## AI usage log
 
@@ -183,8 +218,9 @@ I planned the project and made the main decisions. Claude Code wrote most of the
 | Setup and hosting | Chose Python and FastAPI, set up Render and Neon | Project skeleton, Docker, CI |
 | Data | Decided that only `is_open` closes a restaurant | Tables, description cleaner, data load |
 | Accounts | Approved one key system, and refusing unknown allergens | Sign up, login, keys, limits |
-| Search and menus | Approved the scope | Search, delivery time, diet and allergen check |
+| Search and menus | Approved the scope, and suggested the filter for allergies said in the chat | Search, delivery time, diet and allergen check |
 | Cart and orders | Decided that a used confirmation names its order, and that going over budget asks twice | Cart, confirmation, orders, status from the clock |
 | MCP server | Asked for more trap tests than the 15 we started with, spotted an outdated type in the code | Token check, 8 tools, 25 traps |
 | Genie's agent loop | Wrote `app/genie/loop.py` step by step, from an outline with gaps | The outline, explanations, review and tests |
+| Evals | Asked to fix the "under 300" mistake, and for a full review of this part | The exam, the marking, the fixes and the tests |
 | The rest of Genie | Chose the free Gemini plan | The yes check, memory, model connection, live answers and web pages |

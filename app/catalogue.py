@@ -1,17 +1,18 @@
 """Search restaurants and read menus, always for one person."""
 
 import re
+from collections.abc import Sequence
 from typing import Annotated, Any, Literal, get_args
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import find
 from app.delivery import travel_minutes
 from app.errors import NotFound
-from app.models import Dish, Profile, Restaurant
-from app.profile import translate_with
+from app.models import Allergen, Dish, Profile, Restaurant
+from app.profile import translate_allergens, translate_with
 from app.safety import why_not_safe
 
 Cuisine = Literal[
@@ -56,6 +57,15 @@ MaxEta = Annotated[int | None, Field(ge=1, description="Longest delivery time")]
 MinSpice = Annotated[int | None, Field(ge=1, le=5, description="1 is mild. Spicy means 4 or more")]
 MaxSpice = Annotated[int | None, Field(ge=1, le=5, description="Mild means 2 or less")]
 
+WithoutAllergens = Annotated[
+    list[Allergen],
+    BeforeValidator(translate_allergens),
+    Field(
+        description="Allergies the user mentions in the chat. Those in their profile are always "
+        "checked. Give these again in every search and menu"
+    ),
+]
+
 
 class SearchFilters(BaseModel):
     """Every filter is optional. A dish must pass all the ones given."""
@@ -72,6 +82,7 @@ class SearchFilters(BaseModel):
     max_eta_minutes: MaxEta = None
     min_spice: MinSpice = None
     max_spice: MaxSpice = None
+    without_allergens: WithoutAllergens = []
 
 
 class DishOut(BaseModel):
@@ -109,6 +120,10 @@ class SearchResult(BaseModel):
     total_restaurants: int
     hidden_dishes: int = Field(description="Matches left out because they aren't safe for the user")
     hidden_because: list[str]
+    not_in_your_profile: list[Allergen] = Field(
+        description="Allergies given for this search only. The cart doesn't check them. Ask the "
+        "user to add them to their profile"
+    )
 
 
 class Menu(RestaurantOut):
@@ -135,6 +150,7 @@ def search_restaurants(session: Session, person: Profile, filters: SearchFilters
     if filters.max_spice is not None:
         wanted = wanted.where(Dish.spice_level <= filters.max_spice)
 
+    only_said = [a for a in filters.without_allergens if a not in person.allergens]
     places: dict[str, Restaurant] = {}
     safe: dict[str, list[DishOut]] = {}
     hidden = 0
@@ -147,7 +163,7 @@ def search_restaurants(session: Session, person: Profile, filters: SearchFilters
             or (filters.max_eta_minutes and (eta is None or eta > filters.max_eta_minutes))
         ):
             continue
-        problems = why_not_safe(dish, person.diet, person.allergens)
+        problems = why_not_safe(dish, person.diet, [*person.allergens, *only_said])
         if problems:
             hidden += 1
             reasons.update(problems)
@@ -169,18 +185,25 @@ def search_restaurants(session: Session, person: Profile, filters: SearchFilters
         total_restaurants=len(ordered),
         hidden_dishes=hidden,
         hidden_because=sorted(reasons),
+        not_in_your_profile=only_said,
     )
 
 
-def get_menu(session: Session, person: Profile, restaurant_id: str) -> Menu:
+def get_menu(
+    session: Session,
+    person: Profile,
+    restaurant_id: str,
+    without_allergens: Sequence[Allergen] = (),
+) -> Menu:
     """The whole menu. Unsafe dishes stay visible, marked with the reason."""
     place = find(session, Restaurant, restaurant_id)
     if place is None:
         raise NotFound(f"There is no restaurant {restaurant_id[:40]!r}.")
     dishes = session.scalars(select(Dish).where(Dish.restaurant_id == place.id).order_by(Dish.id))
+    only_said = [a for a in without_allergens if a not in person.allergens]
     menu = []
     for dish in dishes:
-        problems = why_not_safe(dish, person.diet, person.allergens)
+        problems = why_not_safe(dish, person.diet, [*person.allergens, *only_said])
         fields = _dish_fields(dish, _eta(person, place, dish))
         menu.append(MenuDish(**fields, safe_for_you=not problems, why_not=problems))
     return Menu(

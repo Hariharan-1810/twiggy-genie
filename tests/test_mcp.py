@@ -262,6 +262,7 @@ async def test_every_search_filter_changes_what_is_found(server: str) -> None:
         "max_eta_minutes": 1,
         "min_spice": 5,
         "max_spice": 3,
+        "without_allergens": ["egg"],
     }
     assert set(filters) == set(SearchFilters.model_fields)
     async with connect(server, new_token(server, diet="nonveg")) as client:
@@ -269,6 +270,43 @@ async def test_every_search_filter_changes_what_is_found(server: str) -> None:
         for name, value in filters.items():
             found = await use(client, "search_restaurants", **{name: value})
             assert found["restaurants"] != everything["restaurants"], name
+
+
+async def test_an_allergy_we_cannot_check_is_explained_to_the_ai(server: str) -> None:
+    async with connect(server, new_token(server)) as client:
+        why = await refusal(client, "search_restaurants", without_allergens=["mustard"])
+    assert "we can't check dishes for 'mustard'" in why
+
+
+async def test_a_menu_marks_what_the_user_said_in_the_chat(server: str) -> None:
+    async with connect(server, new_token(server, diet="nonveg")) as client:
+        for said, safe in ([], True), (["eggs"], False):
+            menu = await use(client, "get_menu", restaurant_id="R001", without_allergens=said)
+            omelette = next(dish for dish in menu["dishes"] if dish["id"] == "OMELETTE")
+            assert omelette["safe_for_you"] is safe
+
+
+async def test_the_profile_allergy_is_removed_whatever_the_filter_says(server: str) -> None:
+    async with connect(server, new_token(server, diet="nonveg")) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+        said: list[dict[str, list[str]]] = [{}, {"without_allergens": []}]
+        for inputs in [*said, {"without_allergens": ["egg"]}]:
+            found = await use(client, "search_restaurants", **inputs)
+            dishes = [dish for place in found["restaurants"] for dish in place["dishes"]]
+            assert dishes
+            assert not any("peanut" in dish["allergens"] for dish in dishes), inputs
+
+    schema = tools["search_restaurants"].input_schema
+    assert "without_allergens" not in schema.get("required", [])
+
+
+@pytest.mark.parametrize("not_a_list", ["egg", None])
+async def test_allergies_that_are_not_a_list_are_refused_not_ignored(
+    server: str, not_a_list: str | None
+) -> None:
+    async with connect(server, new_token(server)) as client:
+        why = await refusal(client, "search_restaurants", without_allergens=not_a_list)
+    assert "list" in why
 
 
 async def test_a_price_limit_too_big_for_the_database_is_refused(server: str) -> None:

@@ -23,6 +23,7 @@ type Ticket = {
 export function ToolStep({ line }: { line: ToolLine }) {
   const { text: name, inputs, answer } = line;
   const order = (answer?.order as Ticket | null) ?? undefined;
+  const notInProfile = (answer?.not_in_your_profile as string[] | undefined) ?? [];
   const preview = answer?.confirmation_id ? (answer as unknown as Ticket) : undefined;
   return (
     <>
@@ -38,6 +39,12 @@ export function ToolStep({ line }: { line: ToolLine }) {
         )}
         {answer && <pre>{JSON.stringify(answer, null, 2)}</pre>}
       </details>
+      {notInProfile.length > 0 && (
+        <p className="reminder">
+          Not in your profile: {notInProfile.join(", ").replaceAll("_", " ")}. Genie left these out
+          of this search, but the cart checks only your profile. Please add them there.
+        </p>
+      )}
       {preview && <OrderTicket title="Your order" ticket={preview} />}
       {order && <OrderTicket title="Order placed" ticket={order} />}
     </>

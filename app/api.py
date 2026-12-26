@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app import accounts, cart, catalogue, orders
 from app.cart import CartOut
-from app.catalogue import Menu, SearchFilters, SearchResult
+from app.catalogue import Menu, SearchFilters, SearchResult, WithoutAllergens
 from app.db import get_session
 from app.errors import NotFound
 from app.models import ApiToken, Profile, User
@@ -173,8 +173,13 @@ def search_restaurants(
 
 
 @router.get("/restaurants/{restaurant_id}/menu")
-def get_menu(restaurant_id: str, person: Person, session: SessionDep) -> Menu:
-    return catalogue.get_menu(session, person, restaurant_id)
+def get_menu(
+    restaurant_id: str,
+    person: Person,
+    session: SessionDep,
+    without_allergens: Annotated[WithoutAllergens, Query()] = [],  # noqa: B006 (never changed)
+) -> Menu:
+    return catalogue.get_menu(session, person, restaurant_id, without_allergens)
 
 
 @router.get("/cart")

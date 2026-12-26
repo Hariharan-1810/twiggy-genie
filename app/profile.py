@@ -49,7 +49,10 @@ _WORDS_FOR_ALLERGEN: dict[Allergen, list[str]] = {
     "egg": ["egg", "eggs"],
     "gluten": ["gluten", "wheat"],
     # A plain "nuts" could mean either kind, so it is listed under both.
-    "peanut": ["peanut", "peanuts", "groundnut", "groundnuts", "nut", "nuts"],
+    "peanut": [
+        *["peanut", "peanuts", "groundnut", "groundnuts", "ground nut", "ground nuts"],
+        *["moongphali", "mungfali", "nut", "nuts"],
+    ],
     "shellfish": ["shellfish", "prawn", "prawns", "shrimp", "crab", "lobster"],
     "soy": ["soy", "soya", "soybean", "soybeans"],
     "tree_nut": [
@@ -69,7 +72,7 @@ def translate_with(words: dict[str, str]) -> BeforeValidator:
     return BeforeValidator(lambda typed: words.get(_simplify(typed), typed))
 
 
-def _translate_allergens(typed: Any) -> Any:
+def translate_allergens(typed: Any) -> Any:
     if not isinstance(typed, list):
         return typed
     if len(typed) > 30:
@@ -100,7 +103,7 @@ def one_line(text: str) -> str:
 class _Preferences(BaseModel):
     diet: Annotated[Diet, translate_with(_DIET_WORDS)]
     # Required on purpose: "not given" must never be read as "no allergies".
-    allergens: Annotated[list[Allergen], BeforeValidator(_translate_allergens)]
+    allergens: Annotated[list[Allergen], BeforeValidator(translate_allergens)]
     city: Annotated[City, translate_with(_CITY_WORDS)]
 
 

@@ -97,6 +97,7 @@ def test_the_example_from_the_brief(market: Session) -> None:
         ({"max_eta_minutes": 25}, lambda d, r: minutes(d) <= 25),
         ({"min_spice": 4}, lambda d, r: d["spice_level"] >= 4),
         ({"max_spice": 1}, lambda d, r: d["spice_level"] <= 1),
+        ({"without_allergens": ["Milk"]}, lambda d, r: "dairy" not in d["allergens"]),
         ({"query": "Paneer"}, lambda d, r: "paneer" in d["name"].lower()),
         ({"query": "dosas masala"}, lambda d, r: "masala dosa" in d["name"].lower()),
         ({"restaurant_name": "dosa junction"}, lambda d, r: "Dosa Junction" in r["name"]),
@@ -114,6 +115,58 @@ def test_each_filter_finds_exactly_the_right_dishes(
     for place in result.restaurants:
         assert place.matching_dishes == expected[place.id]
         assert len(place.dishes) == min(expected[place.id], 5)
+
+
+def test_an_allergy_said_in_the_chat_is_added_to_the_ones_in_the_profile(market: Session) -> None:
+    """The AI passes on what the user said, and our code leaves those dishes out."""
+    filters = SearchFilters.model_validate({"without_allergens": ["groundnuts", "soy"]})
+
+    found = search_restaurants(market, person(allergens=["soy", "egg"]), filters)
+
+    dishes = [dish for place in found.restaurants for dish in place.dishes]
+    assert dishes
+    assert not any({"peanut", "soy", "egg"} & set(dish.allergens) for dish in dishes)
+    assert "contains peanut, one of your allergens" in found.hidden_because
+    assert found.not_in_your_profile == ["peanut"], "so the AI can ask the user to save it"
+
+
+def test_an_allergy_already_in_the_profile_is_not_listed_as_new(market: Session) -> None:
+    said_again = SearchFilters.model_validate({"without_allergens": ["Groundnuts"]})
+    someone = person(allergens=["peanut"])
+
+    found = search_restaurants(market, someone, said_again)
+
+    assert found.not_in_your_profile == []
+    assert found == search_restaurants(market, someone, SearchFilters())
+
+
+def test_nuts_adds_only_the_kind_the_profile_lacks(market: Session) -> None:
+    filters = SearchFilters.model_validate({"without_allergens": ["nuts", "Cashew"]})
+
+    found = search_restaurants(market, person(allergens=["peanut"]), filters)
+
+    dishes = [dish for place in found.restaurants for dish in place.dishes]
+    assert dishes
+    assert not any({"peanut", "tree_nut"} & set(dish.allergens) for dish in dishes)
+    assert found.not_in_your_profile == ["tree_nut"]
+
+
+def test_a_chat_allergy_is_only_for_that_search(market: Session) -> None:
+    someone = person()
+    everything = search_restaurants(market, someone, SearchFilters())
+
+    search_restaurants(market, someone, SearchFilters(without_allergens=["peanut"]))
+
+    assert someone.allergens == []
+    assert search_restaurants(market, someone, SearchFilters(without_allergens=[])) == everything
+    assert everything.hidden_dishes == 0
+
+
+def test_at_most_30_allergy_words_are_read() -> None:
+    thirty = SearchFilters.model_validate({"without_allergens": ["egg"] * 30})
+    assert thirty.without_allergens == ["egg"]
+    with pytest.raises(ValueError, match="at most 30"):
+        SearchFilters.model_validate({"without_allergens": ["egg"] * 31})
 
 
 @pytest.mark.parametrize("part_of_a_word", ["pan", "chick", "dos"])
@@ -167,6 +220,7 @@ def test_closed_restaurants_come_last_and_are_marked(market: Session) -> None:
         {"max_eta_minutes": 0},
         {"min_spice": 9},
         {"cuisine": "Italian"},
+        {"without_allergens": ["mustard"]},  # we can't check it, so it must not look checked
         {"query": "%"},  # matches nothing special: it is not a wildcard
         {"max_cost": 100},  # a misspelt filter must not be silently ignored
     ],
@@ -194,6 +248,15 @@ def test_a_menu_shows_every_dish_and_marks_the_unsafe_ones(market: Session) -> N
         assert bool(dish.why_not) != safe
         assert dish.price_rupees == data["price"]
         assert dish.eta_minutes == minutes(data)
+
+
+def test_a_menu_marks_an_allergy_said_only_in_the_chat(market: Session) -> None:
+    menu = get_menu(market, person("nonveg", ["egg"]), "R001", ["peanut"])
+
+    raw = {d["id"]: d for d in DISHES if d["restaurant_id"] == "R001"}
+    assert any("peanut" in dish["allergens"] for dish in raw.values())
+    for dish in menu.dishes:
+        assert dish.safe_for_you == (not {"peanut", "egg"} & set(raw[dish.id]["allergens"]))
 
 
 def test_a_menu_from_another_city_says_it_does_not_deliver(market: Session) -> None:
@@ -239,6 +302,16 @@ def test_search_over_the_web_uses_the_callers_profile(client: TestClient) -> Non
     assert sum(place["matching_dishes"] for place in response.json()["restaurants"]) == 4
 
 
+def test_a_menu_over_the_web_takes_allergies_too(client: TestClient) -> None:
+    menu = "/api/restaurants/R001/menu"
+    said = client.get(f"{menu}?without_allergens=wheat&without_allergens=almonds").json()
+    unsafe = {a for dish in said["dishes"] if not dish["safe_for_you"] for a in dish["allergens"]}
+    safe = {a for dish in said["dishes"] if dish["safe_for_you"] for a in dish["allergens"]}
+    assert unsafe == {"gluten", "tree_nut", "peanut"}, "peanut comes from the profile"
+    assert safe == set()
+    assert client.get(f"{menu}?without_allergens=mustard").status_code == 422
+
+
 def test_menu_over_the_web(client: TestClient) -> None:
     assert len(client.get("/api/restaurants/R001/menu").json()["dishes"]) == 25
     assert client.get("/api/restaurants/R999/menu").status_code == 404
@@ -250,3 +323,43 @@ def test_search_and_menus_need_a_key_and_good_filters(client: TestClient) -> Non
     del client.headers["Authorization"]
     assert client.get("/api/restaurants").status_code == 401
     assert client.get("/api/restaurants/R001/menu").status_code == 401
+
+
+@pytest.mark.parametrize(
+    ("asked", "left_out", "new"),
+    [
+        ("", {"peanut"}, []),
+        ("?without_allergens=milk", {"peanut", "dairy"}, ["dairy"]),
+        (
+            "?without_allergens=milk&without_allergens=wheat",
+            {"peanut", "dairy", "gluten"},
+            ["dairy", "gluten"],
+        ),
+        ("?without_allergens=peanuts", {"peanut"}, []),
+    ],
+)
+def test_allergies_to_leave_out_over_the_web(
+    client: TestClient, asked: str, left_out: set[str], new: list[str]
+) -> None:
+    found = client.get(f"/api/restaurants{asked}").json()
+
+    dishes = [dish for place in found["restaurants"] for dish in place["dishes"]]
+    assert dishes
+    assert not any(left_out & set(dish["allergens"]) for dish in dishes)
+    assert found["not_in_your_profile"] == new
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [
+        "without_allergens=mustard",
+        "without_allergens=egg&without_allergens=mustard",
+        "without_allergens=egg,soy",
+        "without_allergens=",
+    ],
+)
+def test_an_allergy_we_cannot_check_is_refused_over_the_web(client: TestClient, asked: str) -> None:
+    response = client.get(f"/api/restaurants?{asked}")
+
+    assert response.status_code == 422
+    assert "we can't check dishes for" in response.text
