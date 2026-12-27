@@ -8,11 +8,15 @@ export type ChatEvent =
   | { kind: "words" | "error" | "moved_on"; data: string }
   | { kind: "tool_started"; data: { name: string; inputs: Data } }
   | { kind: "tool_finished"; data: { name: string; answer: Data } }
-  | { kind: "done"; data: { latest_turn?: number; backup_model?: string } };
+  | { kind: "done"; data: { latest_turn?: number; backup_model?: string; asks_again?: boolean } };
 
 // For a tool, text is its name.
 export type ToolLine = { kind: "tool"; text: string; inputs?: Data | null; answer?: Data | null };
-export type Line = { kind: "user" | "genie" | "error" | "note" | "news"; text: string } | ToolLine;
+export type Line =
+  | { kind: "user" | "error" | "note" | "news"; text: string }
+  // asksAgain: only a short question about the preview before it, which still waits for a yes.
+  | { kind: "genie"; text: string; asksAgain?: boolean }
+  | ToolLine;
 
 /** The events of one answer, as they arrive. A piece may stop anywhere, even inside a letter. */
 export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<ChatEvent> {
@@ -50,6 +54,9 @@ export function addEvent(lines: Line[], event: ChatEvent): Line[] {
     case "moved_on": // the page loads the newer chat
       return lines;
     case "done": {
+      if (event.data.asks_again && last?.kind === "genie") {
+        return [...lines.slice(0, -1), { ...last, asksAgain: true }];
+      }
       const name = event.data.backup_model;
       if (!name || lines.some((line) => line.kind === "note")) return lines;
       const text = `Genie's main AI model can't answer right now, so its backup (${name}) does.`;
@@ -66,8 +73,10 @@ export function askedAbout(lines: Line[]): Dish[] {
 
 /** The preview that waits for the user's yes, if there is one. The server checks this again. */
 export function needsYes(lines: Line[]): ToolLine | undefined {
+  let askedAgain = false;
   for (const line of lines.toReversed()) {
-    if (line.kind === "user") return undefined;
+    if (line.kind === "genie") askedAgain = Boolean(line.asksAgain);
+    if (line.kind === "user" && !askedAgain) return undefined;
     if (line.kind !== "tool" || !line.answer) continue;
     if (line.answer.confirmation_id || line.answer.second_confirmation_id) return line;
     if (line.text === "add_to_cart" || line.answer.order_placed) return undefined;

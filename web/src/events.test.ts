@@ -114,6 +114,20 @@ describe("when the Yes button shows", () => {
     expect(needsYes([user, preview, placed])).toBeUndefined();
   });
 
+  test("still, after a yes over Genie's voice and a short question", () => {
+    const over: Line = { kind: "user", text: "… yes" };
+    const events: ChatEvent[] = [
+      { kind: "words", data: "Shall I order it?" },
+      { kind: "done", data: { latest_turn: 4, asks_again: true } },
+    ];
+    const lines = events.reduce(addEvent, [user, preview, genie, over]);
+    expect(lines.at(-1)).toEqual({ kind: "genie", text: "Shall I order it?", asksAgain: true });
+    expect(needsYes(lines)).toBe(preview);
+    expect(needsYes([...events.reduce(addEvent, [...lines, over])])).toBe(preview);
+    expect(needsYes([...lines, { kind: "user", text: "wait" }])).toBeUndefined();
+    expect(needsYes([user, preview, genie, over, { kind: "genie", text: "Hm?" }])).toBeUndefined();
+  });
+
   test("not when the cart changed after the preview", () => {
     const changed = tool("add_to_cart", { total_rupees: 200 });
     expect(needsYes([user, preview, changed])).toBeUndefined();

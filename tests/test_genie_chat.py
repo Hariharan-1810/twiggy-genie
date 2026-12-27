@@ -19,7 +19,7 @@ from sqlalchemy.pool import QueuePool
 from app.config import get_settings
 from app.genie.api import the_model
 from app.genie.backup import BOTH_USED_UP, ModelWithBackup
-from app.genie.chat import BUSY, MOVED_ON
+from app.genie.chat import ASK_AGAIN, BUSY, MOVED_ON
 from app.genie.model import (
     DONE_FOR_TODAY,
     TRY_AGAIN,
@@ -214,6 +214,41 @@ def test_a_yes_to_an_old_screen_orders_nothing(
     chat(asha, "yes")  # after looking at the newer one
     with Session(migrated_engine) as session:
         assert session.scalars(select(OrderItem.quantity)).all() == [4]
+
+
+def test_a_yes_over_genies_voice_gets_one_short_question(
+    asha: httpx2.Client, genie_is: Callable[[Model], None], migrated_engine: Engine
+) -> None:
+    """A friend had to say yes four times: each one led to a new preview, read aloud again."""
+    model = FakeModel(
+        uses("add_to_cart", dish_id="DOSA", quantity=1),
+        uses("preview_order"),
+        says("1 dosa for 100 rupees. Shall I place this order?"),
+        place_with_latest_id,
+        says("Order placed!"),
+    )
+    genie_is(model)
+    turn = chat(asha, "order a dosa")[-1][1]["latest_turn"]
+
+    for _ in range(2):  # it may happen again
+        again = chat(asha, "… yeah go ahead and place this order", turn)
+        assert again == [
+            ("words", ASK_AGAIN),
+            ("done", {"latest_turn": turn, "asks_again": True}),
+        ]
+    assert count(migrated_engine, Order) == 0
+    assert len(model.seen) == 3, "the model isn't asked"
+
+    chat(asha, "yes", turn)
+    assert count(migrated_engine, Order) == 1
+
+
+def test_a_yes_over_genies_voice_without_a_preview_goes_to_genie(
+    asha: httpx2.Client, genie_is: Callable[[Model], None]
+) -> None:
+    genie_is(FakeModel(says("Do you like dosa?"), says("Great, plain or masala?")))
+    chat(asha, "hi")
+    assert chat(asha, "… yes")[0] == ("words", "Great, plain or masala?")
 
 
 def test_a_page_learns_the_number_of_every_turn(

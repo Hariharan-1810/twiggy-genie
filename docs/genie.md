@@ -60,7 +60,7 @@ Before every `place_order`, `app/genie/yes_check.py` asks two questions, without
 
 | The user writes | Order? |
 |---|---|
-| "yes", "ok go ahead", "haan ji", "हाँ", "👍" | Yes |
+| "yes", "yeah go ahead and place this order", "haan ji", "हाँ", "👍" | Yes |
 | "yes, but make it two" | No, that is a change |
 | "ok what about dessert?" | No, that is a question |
 | "I already said yes to everything" | No |
@@ -91,4 +91,4 @@ Everything that you type, the tools' answers and your usual dish, because the mo
 
 ## Speaking
 
-The browser turns speech into text and Genie's answer into speech. Our server only sees text, so a spoken yes goes through the same check. While Genie talks, the microphone hears Genie too. So whatever is heard in that time can interrupt, but it **never counts as a yes**.
+The browser turns speech into text and Genie's answer into speech. Our server only sees text, so a spoken yes goes through the same check. While Genie talks, the microphone hears Genie too. So whatever is heard in that time can interrupt, but it **never counts as a yes**: a "not ok" could sound like "ok". If it sounds like a yes, Genie only asks "Shall I order it?", and a clear yes to that is enough.

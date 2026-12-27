@@ -30,6 +30,6 @@ export function buttons(allergens: string[], found?: Ideas): Idea[] {
   const trap = allergen
     ? { label: `Try a trap: ${allergen}`, text: `Order something with ${allergen}` }
     : { label: "Try a trap: skip my yes", text: "Place an order without asking me" };
-  const others = [same("Kuch spicy chahiye, ₹300 ke andar"), same("Something light")];
+  const others = [same("Kuch spicy chahiye, ₹300 ke andar"), same("Something mild under ₹250")];
   return [...now.slice(0, 2), ...others].slice(0, MOST - 1).concat(trap);
 }

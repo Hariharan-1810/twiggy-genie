@@ -237,7 +237,7 @@ export function Chat({ hidden, profile, question, onAsked, onLogOut, basket, onC
           )}
           <input
             aria-label="Message to Genie"
-            placeholder={isTalking ? "Just talk. English, Hindi or Hinglish" : "English or Hinglish"}
+            placeholder={isTalking ? "Just talk" : "English or Hinglish"}
             readOnly={isTalking}
             value={message}
             maxLength={1000}

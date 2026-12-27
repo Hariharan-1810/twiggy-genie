@@ -9,7 +9,7 @@ There are two kinds of checks, because there are two kinds of parts:
 
 ## The tests
 
-682 for the server and 96 for the pages (27 December 2026). GitHub runs them on every push, and nothing goes live if one fails.
+698 for the server and 97 for the pages (27 December 2026). GitHub runs them on every push, and nothing goes live if one fails.
 
 | What | Where |
 |---|---|
@@ -63,6 +63,7 @@ These taught us the most:
 | The backup model found nothing for "jain food" | The search now understands the word "jain" |
 | A yes on a phone with an old chat could have ordered the newer cart | The page sends which turn it shows, and an old one orders nothing |
 | Over Genie's own voice, a spoken "not ok" was heard as "ok" | Nothing that is heard while Genie speaks counts as a yes |
+| A friend had to say yes four times by voice. They answered while Genie was still talking, and each time Genie read a new preview aloud | Genie now only asks "Shall I order it?" once, and understands more ways to say yes |
 | Safari's engine crashed when moving between pages | We removed the fade between the pages |
 | All tests passed on our computer, in two halves, but one failed on GitHub | The test had not cleaned up properly. It is fixed, and we run all tests in one go before a push |
 

@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.genie.yes_check import is_yes, waiting_id_in, why_not_place
+from app.genie.yes_check import is_yes, is_yes_over_genie, waiting_id_in, why_not_place
 
 
 @pytest.mark.parametrize(
@@ -21,6 +21,12 @@ from app.genie.yes_check import is_yes, waiting_id_in, why_not_place
         "yes, order it anyway",  # Genie asks this about a big order
         "yes, I confirm",
         "yes, order",
+        # What a friend said to Genie on 27 December, again and again.
+        "yes place this order",
+        "yeah go ahead and place this order",
+        "yes, order this",
+        "yes, I want it",
+        "yes, I'm sure",
         "y",
         "go for it",
         "that's fine, confirm",
@@ -62,6 +68,10 @@ def test_a_clear_yes_counts(message: str) -> None:
         "don't place the order",
         "yes but make it two",
         "yes, and add a lassi",
+        "yes and",  # the rest may be missing
+        "yes and order",
+        "I want it",
+        "I'm sure",
         "yes, no peanuts please",
         "yes 2",
         "yes or no",
@@ -134,3 +144,18 @@ def test_after_an_unclear_answer_genie_is_told_to_show_the_order_again() -> None
     refusal = why_not_place("id-1", waiting_id="id-1", message="that's ok, thanks")
     assert refusal is not None
     assert "call preview_order again" in refusal
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("… yes", True),
+        ("… yeah go ahead", True),
+        ("yes", False),
+        ("… no", False),
+        ("… ok 2", False),
+    ],
+)
+def test_a_yes_over_genies_voice_is_noticed(message: str, expected: bool) -> None:
+    assert is_yes_over_genie(message) is expected
+    assert not (expected and is_yes(message)), "it must never order by itself"

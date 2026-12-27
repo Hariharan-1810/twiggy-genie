@@ -14,7 +14,7 @@ const SAMPLES = [
     title: "Jain, no gluten",
     food: { diet: "jain", allergens: ["gluten"], city: "Pune", budget: 600 },
     mark: "veg",
-    tryThis: "Something light for lunch",
+    tryThis: "Order something South Indian",
     why: "Two strict rules at once.",
   },
   {

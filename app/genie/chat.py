@@ -17,6 +17,7 @@ from app.genie.loop import Send, run_turn
 from app.genie.model import TRY_AGAIN, Model
 from app.genie.tools import open_tools
 from app.genie.usage import LimitedModel
+from app.genie.yes_check import is_yes_over_genie
 from app.ideas import usual_of
 from app.models import Profile
 
@@ -28,6 +29,9 @@ MOVED_ON = (
     "This chat went on in another window, or while you were offline, so I did nothing yet. "
     "Here is the latest. Please check it and answer again."
 )
+
+# Short, because it is read aloud, and people start to answer before a long question is over.
+ASK_AGAIN = "Shall I order it?"
 
 Event = tuple[str, Any]  # what happened, and the details for the page
 
@@ -85,11 +89,16 @@ async def _take_turn(
     model: Model,
     send: Send,
 ) -> dict[str, Any]:
-    """Returns what the page must know at the end: the turn's number, and any backup model."""
+    """Returns what the page must know at the end: the turn's number, any backup model, and
+    whether the last preview still waits for a yes."""
     latest, history = await run_in_threadpool(_chat_so_far, user_id)
     if latest != seen_turn:
         await send("moved_on", MOVED_ON)
         return {}
+    if is_yes_over_genie(message) and memory.waiting_id(history):
+        # Nothing is saved, so the preview stays the latest one and a clear yes can still accept it.
+        await send("words", ASK_AGAIN)
+        return {"latest_turn": latest, "asks_again": True}
     limited = LimitedModel(model, user_id, await run_in_threadpool(_about_user, user_id))
     try:
         async with open_tools(our_address, key) as tools:

@@ -14,7 +14,7 @@ LONGEST_YES = 60  # characters
 _YES = (
     "yes|yeah|yep|yup|y|ok|okay|sure|fine|confirm|confirmed|i confirm|go ahead|go for it"
     "|proceed|do it|👍"
-    "|order it|place it|place order|place the order|place my order"
+    "|order it|order this|place it|place order|place (?:the|this|my) order"
     "|thats fine|that is fine"
     "|haan|theek hai|thik hai|kar do|order kar do"
     "|हाँ|हां|ठीक है|कर दो|ऑर्डर कर दो"
@@ -22,9 +22,14 @@ _YES = (
 # These may come along with a yes, but don't mean yes alone.
 _POLITE = "please|thanks|thank you|now|ji|जी|looks good|all good|correct"
 # Only after a yes. "That's ok, thanks" can be a polite no.
-_AFTER = "that is|thats|it is|its|order|anyway"
+_AFTER = "that is|thats|it is|its|order|anyway|i want it|im sure|i am sure"
 
-_ONLY_A_YES = re.compile(rf"(?:(?:{_POLITE}) )*(?:{_YES})(?: (?:{_YES}|{_POLITE}|{_AFTER}))*")
+# "And" counts only before another yes. Behind "yes and", something may be missing.
+_ONLY_A_YES = re.compile(
+    rf"(?:(?:{_POLITE}) )*(?:{_YES})(?: (?:(?:and )?(?:{_YES})|{_POLITE}|{_AFTER}))*"
+)
+# The page puts this before words that it heard while Genie was speaking.
+_OVER_GENIE = "… "
 _SKIN_TONES = re.compile("[\U0001f3fb-\U0001f3ff]")
 
 
@@ -39,6 +44,12 @@ def is_yes(message: str) -> bool:
     text = re.sub("['\u2019]", "", text)  # both kinds of apostrophe
     words = re.sub(r"[.,!।\s]+", " ", text).strip()
     return _ONLY_A_YES.fullmatch(words) is not None
+
+
+def is_yes_over_genie(message: str) -> bool:
+    """A yes, but heard over Genie's voice. "Not ok" can sound like "ok" there, so it can't order.
+    It is enough to ask once more."""
+    return message.startswith(_OVER_GENIE) and is_yes(message.removeprefix(_OVER_GENIE))
 
 
 def why_not_place(confirmation_id: str, waiting_id: str | None, message: str) -> str | None:
