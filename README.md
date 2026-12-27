@@ -22,7 +22,16 @@ The sample accounts are only yours. The two test logins are for everyone, so eac
 
 ![The AI adds a dish with peanuts, and the server refuses it](docs/images/what-if.png)
 
-How it works inside, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
+How it works inside, and why: [ARCHITECTURE.md](ARCHITECTURE.md). Each part in plain words:
+
+| Read this | To learn |
+|---|---|
+| [One order, step by step](docs/one-order.md) | What happens from "something spicy" to delivered. Start here |
+| [The MCP server](docs/mcp.md) | What MCP is, and our 8 tools with real answers |
+| [Genie, the agent](docs/genie.md) | The loop, and what the AI decides and what code decides |
+| [Safety](docs/safety.md) | What could go wrong, and what stops it |
+| [The backend](docs/backend.md) | The layers, the tables, logins and orders |
+| [Testing](docs/testing.md) | The tests, the exam for Genie, and our honest failures |
 
 Built for India AI Open 2026, Round 2 (AI Engineer, Build).
 
@@ -254,7 +263,7 @@ I planned the project and made the main decisions. Claude Code wrote most of the
 | Data | Decided that only `is_open` closes a restaurant | Tables, description cleaner, data load |
 | Accounts | Approved one key system, and refusing unknown allergens | Sign up, login, keys, limits |
 | Search and menus | Approved the scope, and suggested the filter for allergies said in the chat | Search, delivery time, diet and allergen check |
-| Cart and orders | Decided that a used confirmation names its order, and that going over budget asks twice | Cart, confirmation, orders, status from the clock |
+| Cart and orders | Decided that a used confirmation names its order, and that going over the user's own budget is only a warning | Cart, confirmation, orders, status from the clock |
 | MCP server | Asked for more trap tests than the 15 we started with, spotted an outdated type in the code | Token check, 8 tools, 25 traps |
 | Genie's agent loop | Wrote `app/genie/loop.py` together with Claude Code, step by step | The outline with gaps to fill in, explanations, review and tests |
 | Evals | Asked to fix the "under 300" mistake, and for a full review of this part | The exam, the marking, the fixes and the tests |

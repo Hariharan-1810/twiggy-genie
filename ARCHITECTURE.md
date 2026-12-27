@@ -2,6 +2,8 @@
 
 Twiggy Genie lets a person, or any AI assistant, order food without breaking that person's diet, allergies or budget rules.
 
+New here? Start with [one order, step by step](docs/one-order.md).
+
 **The main idea: an AI can be fooled, so it is never trusted.** Every safety rule lives in one place, the shop's own code, below everything an AI can reach.
 
 ## The big picture
