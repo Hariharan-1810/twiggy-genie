@@ -10,6 +10,8 @@ RULES = {
         "frame-ancestors 'none'; object-src 'none'"
     ),
     "X-Content-Type-Options": "nosniff",
+    # For a year, only use https here. Browsers ignore this on a developer's http address.
+    "Strict-Transport-Security": "max-age=31536000",
     "Referrer-Policy": "same-origin",
 }
 # FastAPI's own API page loads its scripts from another website.

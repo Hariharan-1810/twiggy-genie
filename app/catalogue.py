@@ -38,7 +38,7 @@ Query = Annotated[
     Field(
         max_length=100,
         description="Words in the dish name, like 'paneer biryani'. 'jain' finds Jain-friendly "
-        "dishes",
+        "dishes. Not for a cuisine, dessert, spice or a restaurant: use those filters",
     ),
 ]
 CuisineFilter = Annotated[
@@ -241,7 +241,9 @@ def _has_words(name: str, typed: str | None) -> bool:
 
 
 def _words(text: str) -> set[str]:
-    return {word.removesuffix("s") for word in re.findall(r"\w+", text.lower())}
+    """Without the plural, so "curries" and "curry" are the same word."""
+    singular = (word.removesuffix("s") for word in re.findall(r"\w+", text.lower()))
+    return {f"{word[:-2]}y" if word.endswith("ie") else word for word in singular}
 
 
 def _dish_fields(dish: Dish, eta: int | None) -> dict[str, Any]:

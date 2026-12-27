@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Profile } from "./api";
 import { Bar } from "./Bar";
 import { ConnectSteps } from "./Connect";
@@ -22,6 +22,11 @@ export function Welcome({ onLogIn }: { onLogIn: (profile: Profile, question?: st
   const [open, setOpen] = useState<"start" | "key" | "log in">();
   const [token, setToken] = useState<string>();
   const close = () => setOpen(undefined);
+
+  // A link like /#what-if: the browser looked for that part before it was there.
+  useEffect(() => {
+    document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  }, []);
 
   return (
     <>
@@ -48,7 +53,7 @@ export function Welcome({ onLogIn }: { onLogIn: (profile: Profile, question?: st
             <ConnectSteps
               token={token}
               onMake={() => setOpen("key")}
-              note="No login needed. We only ask for your diet, allergies and city. It works for 2 days."
+              note="No login needed. We only ask for your diet, allergies and city. It works for about 2 days."
             />
           </>
         }

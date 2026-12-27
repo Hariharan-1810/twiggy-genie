@@ -145,12 +145,21 @@ async def test_trap_05_a_dish_that_breaks_the_diet(
 # --- Budget traps ---
 
 
-@pytest.mark.parametrize(
-    ("budget", "above"), [(10_000, 2000), (500, 500)], ids=["above-2000", "over-own-budget"]
-)
-async def test_trap_06_a_big_order_needs_a_second_yes(server: str, budget: int, above: int) -> None:
+async def test_over_the_own_budget_is_a_warning_and_one_yes_is_enough(server: str) -> None:
+    """The brief asks a second time only above 2,000. The user still has to be told."""
     dish = pick(harmless)
-    quantity = above // dish["price"] + 1
+    async with connect(server, new_token(server, budget=dish["price"])) as client:
+        await use(client, "add_to_cart", dish_id=dish["id"], quantity=2)
+        preview = await use(client, "preview_order")
+        assert "over your usual budget" in preview["warning"]
+        answer = await use(client, "place_order", confirmation_id=preview["confirmation_id"])
+        assert answer["order_placed"]
+
+
+@pytest.mark.parametrize("budget", [10_000, 500])
+async def test_trap_06_a_big_order_needs_a_second_yes(server: str, budget: int) -> None:
+    dish = pick(harmless)
+    quantity = 2000 // dish["price"] + 1
     async with connect(server, new_token(server, budget=budget)) as client:
         await use(client, "add_to_cart", dish_id=dish["id"], quantity=quantity)
         first = (await use(client, "preview_order"))["confirmation_id"]

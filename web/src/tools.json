@@ -79,8 +79,8 @@
             "needed": true
           },
           "quantity": {
-            "about": "How many in total, up to 50. 0 removes the dish",
-            "needed": true
+            "about": "How many in total, up to 50. 1 if left out, 0 removes the dish",
+            "needed": false
           },
           "replace_cart": {
             "about": "Start a new cart, to switch restaurant",
@@ -108,7 +108,7 @@
       {
         "name": "place_order",
         "what": "Places the order.",
-        "check": "Above ₹2,000 or your budget, it asks for a second yes.",
+        "check": "Above ₹2,000, it asks for a second yes.",
         "inputs": {
           "confirmation_id": {
             "about": "From the preview. It works once",

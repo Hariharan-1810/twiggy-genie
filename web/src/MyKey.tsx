@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { call, type Profile } from "./api";
 import { ConnectSteps } from "./Connect";
 
@@ -14,6 +14,7 @@ type Props = {
 export function MyKey({ profile, token, onToken }: Props) {
   const [madeAt, setMadeAt] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
+  const busy = useRef(false);
 
   useEffect(() => {
     call("GET", "/mcp-token")
@@ -23,15 +24,18 @@ export function MyKey({ profile, token, onToken }: Props) {
   }, []);
 
   async function make() {
+    if (busy.current) return; // a second key at the same moment would cancel the first
+    busy.current = true;
     setProblem("");
     try {
       onToken((await (await call("POST", "/mcp-token")).json()).token);
     } catch (error) {
       setProblem((error as Error).message);
     }
+    busy.current = false;
   }
 
-  const lasts = profile.email ? "It works until you make a new one." : "As a guest, for 2 days.";
+  const lasts = profile.email ? "It works until you make a new one." : "As a guest, for about 2 days.";
   const old = madeAt && !token ? `You have a key, made on ${when.format(new Date(madeAt))}.` : "";
   return (
     <ConnectSteps

@@ -10,8 +10,10 @@ import { Home } from "./Home";
 import { Icon, type IconName } from "./Icon";
 import { MyKey } from "./MyKey";
 import { ProfileWindow } from "./ProfileWindow";
+import { useBasket } from "./useBasket";
 import { useView } from "./useView";
 import { Welcome } from "./Welcome";
+import { Window } from "./Window";
 
 const PAGES = {
   home: ["Home", "home"],
@@ -22,19 +24,35 @@ const PAGES = {
 } satisfies Record<string, [string, IconName]>;
 const NAMES = Object.keys(PAGES) as (keyof typeof PAGES)[];
 
+const TRY_AGAIN_AFTER = 4000; // milliseconds
+const ACCOUNT = "account-changed";
+const tellOtherTabs = () => localStorage.setItem(ACCOUNT, String(Date.now()));
+
 /** The first page for visitors, and the app for everyone who is logged in. */
 export function App() {
   const [profile, setProfile] = useState<Profile | null>();
   const [problem, setProblem] = useState("");
   const [question, setQuestion] = useState(""); // for Genie, from another page
 
-  useEffect(() => {
+  /** Who is logged in? A server that is still waking up is asked again. */
+  function look() {
     call("GET", "/profile")
       .then((reply) => reply.json())
-      .then(setProfile)
-      .catch((error: ApiError) =>
-        error.status === 401 ? setProfile(null) : setProblem(error.message),
-      );
+      .then((who) => (setProfile(who), setProblem("")))
+      .catch((error: ApiError) => {
+        if (error.status === 401) return setProfile(null), setProblem("");
+        setProblem(error.status ? "Twiggy is still waking up. This can take a minute." : error.message);
+        setTimeout(look, TRY_AGAIN_AFTER);
+      });
+  }
+  useEffect(look, []);
+
+  // Someone logged in or out in another tab of this browser. This tab must not go on with the old
+  // profile, or saving it would overwrite the new person's allergies.
+  useEffect(() => {
+    const changed = (event: StorageEvent) => event.key === ACCOUNT && location.reload();
+    addEventListener("storage", changed);
+    return () => removeEventListener("storage", changed);
   }, []);
 
   // The server says that this login has ended, for example after a log out on another device.
@@ -44,7 +62,7 @@ export function App() {
     return () => removeEventListener(LOGGED_OUT, end);
   }, []);
 
-  if (problem) return <p className="notice">{problem}</p>;
+  if (problem) return <p className="notice">{problem} We keep trying…</p>;
   if (profile === undefined) return <p className="notice">Waking up the kitchen…</p>;
   if (profile === null) {
     return (
@@ -52,6 +70,7 @@ export function App() {
         onLogIn={(who, craving = "") => {
           setQuestion(craving);
           setProfile(who);
+          tellOtherTabs();
           location.hash = "";
         }}
       />
@@ -61,7 +80,10 @@ export function App() {
     <LoggedIn
       profile={profile}
       onChange={setProfile}
-      onLogOut={() => setProfile(null)}
+      onLogOut={() => {
+        setProfile(null);
+        tellOtherTabs();
+      }}
       question={question}
       onQuestion={setQuestion}
     />
@@ -81,8 +103,10 @@ function LoggedIn({ profile, onChange, onLogOut, question, onQuestion }: Props) 
   const [showProfile, setShowProfile] = useState(false);
   const [token, setToken] = useState<string>(); // a new key, kept until the tab is reloaded
   const [problem, setProblem] = useState("");
-  // Goes up when the user changes the cart or the profile, on any page.
-  const [edits, edited] = useReducer((before: number) => before + 1, 0);
+  const [asksToLogOut, setAsksToLogOut] = useState(false);
+  // Goes up when the cart, an order or the profile may have changed, on any page.
+  const [version, changed] = useReducer((before: number) => before + 1, 0);
+  const basket = useBasket(version);
 
   /** Take a question from another page to Genie. */
   function ask(text: string) {
@@ -115,7 +139,7 @@ function LoggedIn({ profile, onChange, onLogOut, question, onQuestion }: Props) 
           <Icon name="person" />
           <span>Profile</span>
         </button>
-        <button aria-label="Log out" title="Log out" onClick={logOut}>
+        <button aria-label="Log out" title="Log out" onClick={() => (profile.email ? logOut() : setAsksToLogOut(true))}>
           <Icon name="out" />
         </button>
       </Bar>
@@ -131,8 +155,8 @@ function LoggedIn({ profile, onChange, onLogOut, question, onQuestion }: Props) 
         question={question}
         onAsked={() => onQuestion("")}
         onLogOut={onLogOut}
-        edits={edits}
-        onEdit={edited}
+        basket={basket}
+        onChange={changed}
       />
       {view === "home" && (
         <Home
@@ -146,17 +170,35 @@ function LoggedIn({ profile, onChange, onLogOut, question, onQuestion }: Props) 
           connect={<MyKey profile={profile} token={token} onToken={setToken} />}
         />
       )}
-      {view === "explore" && <Explore profile={profile} onAdded={edited} />}
+      {view === "explore" && (
+        <Explore profile={profile} basket={basket} onAdded={changed} />
+      )}
       {view === "history" && <History onAsk={ask} />}
       {view === "connect" && (
         <ConnectPage profile={profile} token={token} onToken={setToken} />
+      )}
+      {asksToLogOut && (
+        <Window
+          title="Leave this guest account?"
+          onClose={() => setAsksToLogOut(false)}
+          footer={
+            <>
+              <button className="main" onClick={logOut}>
+                Log out
+              </button>
+              <button onClick={() => setAsksToLogOut(false)}>Stay</button>
+            </>
+          }
+        >
+          <p>A guest has no password, so you can’t come back to this cart, chat and orders.</p>
+        </Window>
       )}
       {showProfile && (
         <ProfileWindow
           profile={profile}
           onChange={(changedProfile) => {
             onChange(changedProfile);
-            edited(); // a new allergy can make the cart unsafe
+            changed(); // a new allergy can make the cart unsafe
           }}
           onClose={() => setShowProfile(false)}
         />

@@ -114,7 +114,9 @@ def view_cart(session: Session, person: Profile) -> CartOut:
             for dish, quantity in contents.lines
         ],
         total_rupees=contents.total,
-        eta_minutes=contents.prep_minutes + travel_from(place, person),
+        eta_minutes=contents.prep_minutes + travel_from(place, person)
+        if place.city == person.city
+        else None,  # the user moved, and it can't be ordered any more
         problems=why_not_orderable(person, place, [dish for dish, _ in contents.lines]),
     )
 

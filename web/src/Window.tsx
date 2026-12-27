@@ -10,22 +10,26 @@ type Props = {
   isWide?: boolean;
   onSubmit?: (event: SubmitEvent<HTMLFormElement>) => void; // makes the window a form
   onChange?: () => void;
+  hasChanges?: boolean; // then it asks before it closes
 };
 
 /** Every window in the app. The title, the X and the main button stay in view, and only the
  * middle scrolls. It closes with the X, with a click outside and with Esc. */
-export function Window({ title, onClose, children, footer, isWide, onSubmit, onChange }: Props) {
+export function Window({ title, onClose, children, footer, isWide, onSubmit, onChange, hasChanges }: Props) {
   const box = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     box.current?.showModal();
   }, []);
 
+  const mayClose = () => !hasChanges || confirm("Close without saving your changes?");
+  const close = () => mayClose() && box.current?.close();
+
   const inside = (
     <>
       <header>
         <h2>{title}</h2>
-        <button type="button" aria-label="Close" onClick={() => box.current?.close()}>
+        <button type="button" aria-label="Close" onClick={close}>
           <Icon name="close" />
         </button>
       </header>
@@ -42,7 +46,8 @@ export function Window({ title, onClose, children, footer, isWide, onSubmit, onC
       onClose={(event) => event.target === box.current && onClose()}
       aria-label={title}
       // The window's own box is fully covered by what is in it, so this is a press outside.
-      onPointerDown={(event) => event.target === box.current && box.current.close()}
+      onPointerDown={(event) => event.target === box.current && close()}
+      onCancel={(event) => !mayClose() && event.preventDefault()} // the Esc key
     >
       {onSubmit ? (
         <form onSubmit={onSubmit} onChange={onChange}>

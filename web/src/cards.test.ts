@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Cart, Order } from "./api";
-import { asRequest, cards, inWords, isSameCart } from "./cards";
+import { asRequest, cards, inWords, isSameCart, whatChanged } from "./cards";
 
 const dosa = { dish_id: "D1", name: "Masala Dosa", quantity: 2, price_rupees: 100 };
 const cart = (items = [dosa]) => ({ items, total_rupees: 200 }) as unknown as Cart;
@@ -27,4 +27,14 @@ test("a yes is only offered for exactly the cart that was asked about", () => {
 test("a past order becomes a sentence for Genie", () => {
   expect(asRequest(order("o1", "DELIVERED"))).toBe("2 Masala Dosa from Chaat Hub 1");
   expect(inWords("OUT_FOR_DELIVERY")).toBe("Out for delivery");
+});
+
+test("a new status becomes a line in the chat, and nothing else does", () => {
+  const before = [order("o1", "PREPARING"), order("o2", "PLACED")];
+  const now = [order("o3", "PLACED"), order("o1", "OUT_FOR_DELIVERY"), order("o2", "PLACED")];
+  expect(whatChanged(before, now)).toEqual(["Your order from Chaat Hub 1 is out for delivery."]);
+  expect(whatChanged(now, now)).toEqual([]);
+  expect(whatChanged([order("o1", "PLACED")], [order("o1", "DELIVERED")])).toEqual([
+    "Your order from Chaat Hub 1 has arrived. Enjoy your food!",
+  ]);
 });

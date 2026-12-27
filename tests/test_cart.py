@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.cart import CartOut, add_to_cart, view_cart
 from app.errors import NotFound, Refused
 from app.models import Dish, Profile, Restaurant
+from app.profile import CITY_CENTRES
 from tests.shop import make_person, open_market
 
 
@@ -130,3 +131,17 @@ def test_carts_are_private(db: Session, person: Profile) -> None:
     add_to_cart(db, person, "DOSA", 1)
 
     assert view_cart(db, other).items == []
+
+
+def test_after_moving_to_another_city_there_is_no_delivery_time(db: Session) -> None:
+    """Pune is 700 km from Bengaluru, so the sum would say 2,200 minutes."""
+    open_market(db)
+    person = make_person(db)
+    add_to_cart(db, person, "DOSA", 1)
+    person.city, (person.lat, person.lng) = "Pune", CITY_CENTRES["Pune"]
+    db.flush()
+
+    cart = view_cart(db, person)
+
+    assert cart.eta_minutes is None
+    assert "doesn't deliver to Pune" in cart.problems[0]

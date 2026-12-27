@@ -8,7 +8,7 @@ export function ConnectPage(props: ComponentProps<typeof MyKey>) {
       <h1>Connect your own AI</h1>
       <p>
         Claude and other assistants can order here as you, with the same cart and the same safety
-        checks as Genie. What they do also shows up on the Genie page.
+        checks as Genie. Your cart and orders on the Genie page follow within seconds.
       </p>
       <h2 className="hidden">Three steps</h2>
       <MyKey {...props} />

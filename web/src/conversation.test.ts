@@ -176,6 +176,33 @@ test("what the microphone still has of Genie's voice is thrown away at the end",
   expect(ears).not.toBe(old);
 });
 
+test("Genie's last words, heard just after it has finished, are not yours", () => {
+  // "place the order" is also a yes, so this would order something.
+  start().answer("1 Dosa for 100 rupees. Shall I place the order?");
+  finishSpeaking();
+  vi.advanceTimersByTime(300);
+  ears!.onWords("place the order");
+  hear("place the order");
+  expect(on.spoken).not.toHaveBeenCalled();
+  expect(state()).toBe("listening");
+});
+
+test("a quick answer of your own counts, and so do Genie's words a moment later", () => {
+  const talk = start();
+  talk.answer("Shall I place the order?");
+  finishSpeaking();
+  ears!.onWords("yes");
+  hear("yes");
+  expect(on.spoken).toHaveBeenLastCalledWith("yes");
+
+  talk.answer("Shall I place the order?");
+  finishSpeaking();
+  vi.advanceTimersByTime(3000);
+  ears!.onWords("place the order");
+  hear("place the order");
+  expect(on.spoken).toHaveBeenLastCalledWith("place the order");
+});
+
 test("a long silence ends it, but silence while Genie speaks doesn't count", () => {
   const talk = start();
   talk.answer(ASK);
@@ -215,6 +242,14 @@ test("a button in the chat makes it wait, and an empty answer lets it go on", ()
   expect([state(), ears]).toEqual(["thinking", undefined]);
   talk.answer("");
   expect([state(), say.mock.calls.length]).toEqual(["listening", 0]);
+});
+
+test("stopping a conversation that isn't on leaves a typed message alone", () => {
+  const talk = start();
+  talk.stop();
+  vi.clearAllMocks();
+  talk.stop(); // going to another page does this
+  expect([on.words, on.state, beQuiet].map((one) => one.mock.calls.length)).toEqual([0, 0, 0]);
 });
 
 test("stopping is final, whatever still arrives", () => {

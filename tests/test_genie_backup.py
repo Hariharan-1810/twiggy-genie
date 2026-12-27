@@ -1,6 +1,7 @@
-"""When the main model has used up its day, a backup answers. Only then."""
+"""When the main model can't answer, a backup does."""
 
 from collections.abc import Sequence
+from typing import Any
 
 import pytest
 from google.genai import types
@@ -86,8 +87,29 @@ async def test_both_used_up_says_so_and_how_to_order_anyway() -> None:
     assert "Connect page" in BOTH_USED_UP, "that is where the key is made"
 
 
-async def test_any_other_problem_does_not_use_the_backup() -> None:
+async def test_the_backup_also_answers_when_the_main_model_breaks() -> None:
+    main = FakeModel(ModelUnavailable(TRY_AGAIN), says("main is back"))
+    model = ModelWithBackup(main, FakeModel(says("backup")))
+
+    assert words(await ask(model)) == "backup"
+    assert words(await ask(model)) == "main is back", "it may work again right away"
+
+
+async def test_an_answer_that_breaks_in_the_middle_is_not_started_again() -> None:
+    """The user has already read the first half. A second answer behind it would be nonsense."""
+
+    class BreaksInTheMiddle(FakeModel):
+        async def ask(self, instructions: Any, messages: Any, tools: Any, on_words: Any) -> Reply:
+            await on_words("Here are 3 sp")
+            raise ModelUnavailable(TRY_AGAIN)
+
     backup = FakeModel()
     with pytest.raises(ModelUnavailable, match=TRY_AGAIN):
-        await ask(ModelWithBackup(FakeModel(ModelUnavailable(TRY_AGAIN)), backup))
+        await ask(ModelWithBackup(BreaksInTheMiddle(), backup))
     assert backup.seen == []
+
+
+async def test_when_both_break_the_user_is_asked_to_try_again() -> None:
+    broken = ModelUnavailable(TRY_AGAIN)
+    with pytest.raises(ModelUnavailable, match=TRY_AGAIN):
+        await ask(ModelWithBackup(FakeModel(broken), FakeModel(broken)))

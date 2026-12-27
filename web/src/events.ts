@@ -12,7 +12,7 @@ export type ChatEvent =
 
 // For a tool, text is its name.
 export type ToolLine = { kind: "tool"; text: string; inputs?: Data | null; answer?: Data | null };
-export type Line = { kind: "user" | "genie" | "error" | "note"; text: string } | ToolLine;
+export type Line = { kind: "user" | "genie" | "error" | "note" | "news"; text: string } | ToolLine;
 
 /** The events of one answer, as they arrive. A piece may stop anywhere, even inside a letter. */
 export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<ChatEvent> {
@@ -52,7 +52,7 @@ export function addEvent(lines: Line[], event: ChatEvent): Line[] {
     case "done": {
       const name = event.data.backup_model;
       if (!name || lines.some((line) => line.kind === "note")) return lines;
-      const text = `Genie's main AI model has reached its free limit, so its backup (${name}) is answering now.`;
+      const text = `Genie's main AI model can't answer right now, so its backup (${name}) does.`;
       return [...lines, { kind: "note", text }];
     }
   }

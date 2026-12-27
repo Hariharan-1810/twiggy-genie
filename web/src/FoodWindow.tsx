@@ -49,7 +49,7 @@ export function FoodWindow({ title, button, path, onDone, onClose }: Props) {
       <p>Our server checks every dish against these answers. No AI can change them.</p>
       <FoodFields />
       <p className="small">
-        No email needed. We delete this after 2 days. A demo, for people aged 18 and over: no real
+        No email needed. We delete this after about 2 days. A demo, for people aged 18 and over: no real
         food, no money.
       </p>
     </Window>

@@ -3,8 +3,8 @@
 export type Answer = Record<string, unknown>;
 
 /** Use one tool. A refusal is an answer too: { error: "why" }. */
-export async function useTool(key: string, tool: string, inputs: Answer): Promise<Answer> {
-  const reply = await fetch("/mcp", {
+export async function callTool(key: string, tool: string, inputs: Answer): Promise<Answer> {
+  const request = fetch("/mcp", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${key}`,
@@ -18,7 +18,7 @@ export async function useTool(key: string, tool: string, inputs: Answer): Promis
       params: { name: tool, arguments: inputs },
     }),
   });
-  const { result } = await reply.json().catch(() => ({}));
+  const { result } = await request.then((reply) => reply.json()).catch(() => ({}));
   if (!result) throw new Error("The MCP server didn't answer. Please try again.");
   if (!result.isError) return result.structuredContent;
   const why: string = result.content[0].text;

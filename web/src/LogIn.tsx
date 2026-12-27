@@ -47,10 +47,10 @@ export function LogIn({ onLogIn, onClose }: Props) {
       }
     >
       <div className="tabs">
-        <button type="button" aria-pressed={!isNew} onClick={() => setIsNew(false)}>
+        <button type="button" aria-pressed={!isNew} onClick={() => (setIsNew(false), setProblem(""))}>
           Log in
         </button>
-        <button type="button" aria-pressed={isNew} onClick={() => setIsNew(true)}>
+        <button type="button" aria-pressed={isNew} onClick={() => (setIsNew(true), setProblem(""))}>
           Create account
         </button>
       </div>

@@ -55,7 +55,7 @@ strong, b { font-weight: 650; }
 .page { max-width: 1240px; margin: 0 auto; padding: 1.2rem 1rem 2rem; }
 .page > h1 { font-size: clamp(1.9rem, 4vw, 2.8rem); letter-spacing: -0.04em; }
 .page > h1 + p { margin: 0.4rem 0 1.4rem; color: var(--quiet); }
-.scroll { min-height: 0; overflow-y: auto; }
+.scroll { position: relative; min-height: 0; overflow-y: auto; } /* also holds the .hidden texts in it */
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* for screen readers */
 .notice { padding: 42vh 1.5rem 0; text-align: center; color: var(--quiet); }
 .row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
@@ -178,9 +178,7 @@ dialog .scroll { flex: 1; display: grid; gap: 1.15rem; align-content: start; pad
 dialog footer { display: grid; gap: 0.6rem; padding: 0.9rem 1.6rem 1.1rem; border-top: 1px solid var(--edge); }
 dialog footer .main { min-height: 50px; }
 
-/* Moving between pages: a short fade, where the browser knows how */
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.18s; }
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto; }
-  *, ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; transition: none !important; }
+  * { animation: none !important; transition: none !important; }
 }

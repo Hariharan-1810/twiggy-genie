@@ -18,6 +18,11 @@ from app.genie.yes_check import is_yes, waiting_id_in, why_not_place
         "Sure, order it.",
         "yes yes",
         "yes, looks good",
+        "yes, order it anyway",  # Genie asks this about a big order
+        "yes, I confirm",
+        "yes, order",
+        "y",
+        "go for it",
         "that's fine, confirm",
         "that\u2019s fine",
         "please place my order",
@@ -44,6 +49,10 @@ def test_a_clear_yes_counts(message: str) -> None:
         "   ",
         "no",
         "nahi",
+        "order",
+        "anyway",
+        "do I confirm",
+        "why",
         "… ok",  # said over Genie's voice, so part of it may be missing
         "… yes",
         "नहीं",

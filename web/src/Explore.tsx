@@ -1,6 +1,7 @@
 import { type SubmitEvent, useEffect, useState } from "react";
 import { call, type Profile, rupees } from "./api";
 import { MenuWindow } from "./MenuWindow";
+import type { Basket } from "./useBasket";
 
 const CUISINES = [
   "South Indian",
@@ -25,7 +26,7 @@ type Restaurant = {
 type Found = { restaurants: Restaurant[]; total_restaurants: number; hidden_dishes: number };
 
 /** Look around without the AI. The same search as the MCP tool, so the same rules. */
-export function Explore({ profile, onAdded }: { profile: Profile; onAdded: () => void }) {
+export function Explore({ profile, basket, onAdded }: { profile: Profile; basket: Basket; onAdded: () => void }) {
   const [cuisine, setCuisine] = useState("");
   const [words, setWords] = useState({ query: "", max_price: "" });
   const [found, setFound] = useState<Found>();
@@ -97,7 +98,7 @@ export function Explore({ profile, onAdded }: { profile: Profile; onAdded: () =>
               <strong>{place.name}</strong>
               <span className="small">
                 {place.accepting_orders
-                  ? `${place.dishes[0]?.eta_minutes ?? "?"} min, open`
+                  ? `from ${Math.min(...place.dishes.map((dish) => dish.eta_minutes ?? Infinity))} min, open`
                   : "Closed, no orders now"}
               </span>
               <span className="few">
@@ -122,7 +123,12 @@ export function Explore({ profile, onAdded }: { profile: Profile; onAdded: () =>
         </p>
       )}
       {open && (
-        <MenuWindow restaurantId={open} onAdded={onAdded} onClose={() => setOpen(undefined)} />
+        <MenuWindow
+          restaurantId={open}
+          basket={basket}
+          onAdded={onAdded}
+          onClose={() => setOpen(undefined)}
+        />
       )}
     </main>
   );

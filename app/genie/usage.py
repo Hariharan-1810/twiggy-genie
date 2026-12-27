@@ -1,7 +1,4 @@
-"""Daily limits on asking the model, so one visitor can't use Genie up for everyone.
-
-The same rows give the evals their numbers for cost and speed.
-"""
+"""Daily limits on asking the model, so one visitor can't use Genie up for everyone."""
 
 import logging
 import uuid
@@ -66,9 +63,10 @@ def answers_left(session: Session) -> int:
 class LimitedModel:
     """The model for one user. It checks the limits before every question and counts it after."""
 
-    def __init__(self, model: Model, user_id: uuid.UUID) -> None:
+    def __init__(self, model: Model, user_id: uuid.UUID, about_user: str = "") -> None:
         self._model = model
         self._user_id = user_id
+        self._about_user = about_user  # goes behind the instructions
         self.backup_used: str | None = None  # the backup model's name, once it has answered
 
     async def ask(
@@ -84,7 +82,9 @@ class LimitedModel:
             if reason:
                 raise ModelUnavailable(reason)
             try:
-                reply = await self._model.ask(instructions, messages, tools, on_words)
+                reply = await self._model.ask(
+                    f"{instructions}\n{self._about_user}", messages, tools, on_words
+                )
             except ModelUnavailable:
                 await run_in_threadpool(self._record, FAILED)
                 raise

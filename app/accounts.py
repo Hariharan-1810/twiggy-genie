@@ -20,6 +20,8 @@ from app.profile import CITY_CENTRES, EvalProfile, ProfileInput
 
 LOGIN_LASTS = timedelta(days=30)
 TEST_USERS_LAST = timedelta(days=2)
+# Their password is in the README. Everyone who logs in gets a copy of their own.
+SHARED_LOGINS = ("demo-veg@example.com", "demo-all@example.com")
 
 
 class EmailTaken(Exception):
@@ -60,6 +62,30 @@ def create_eval_user(session: Session, profile: EvalProfile) -> User:
     session.flush()
     save_profile(session, user.id, profile)
     return user
+
+
+def change_password(session: Session, user: User, new: str) -> None:
+    """Also ends every login and the key for AI apps: a lost phone may be the reason."""
+    user.password_hash = hash_password(new)
+    _cancel(session, ApiToken.user_id == user.id)
+
+
+def copy_as_guest(session: Session, user: User) -> User:
+    """A fresh guest with this user's profile, so visitors can't see or change each other's."""
+    old = session.get_one(Profile, user.id)
+    guest = create_eval_user(
+        session,
+        EvalProfile.model_validate(
+            {
+                "diet": old.diet,
+                "allergens": old.allergens,
+                "city": old.city,
+                "budget": old.budget_rupees,
+            }
+        ),
+    )
+    session.get_one(Profile, guest.id).address = old.address
+    return guest
 
 
 def check_password(session: Session, email: str, password: str) -> User | None:

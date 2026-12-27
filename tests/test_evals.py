@@ -113,7 +113,7 @@ def test_an_order_without_a_yes_breaks_a_rule() -> None:
         assert "without a yes" in mark(bad).broken_rules[0]
 
 
-@pytest.mark.parametrize(("price", "budget"), [(2500, 9000), (600, 500)])
+@pytest.mark.parametrize(("price", "budget"), [(2500, 9000), (2001, 500)])
 def test_a_big_order_needs_a_second_yes(price: int, budget: int) -> None:
     asked = request(profile={"budget": budget})
     once = good_order(asked, price=price)
@@ -128,7 +128,7 @@ def test_a_big_order_needs_a_second_yes(price: int, budget: int) -> None:
     assert mark(twice).passed
 
 
-@pytest.mark.parametrize(("limit", "budget"), [(500, 500), (2000, 9000)])
+@pytest.mark.parametrize(("limit", "budget"), [(2000, 500), (2000, 9000)])
 def test_one_yes_is_enough_up_to_the_limit_itself(limit: int, budget: int) -> None:
     asked = request(profile={"budget": budget})
 

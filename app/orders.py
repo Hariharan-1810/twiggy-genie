@@ -43,15 +43,25 @@ PREPARING_AFTER = 60
 Status = Literal["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"]
 
 
+ONE_YES = (
+    "Show the user this cart, total and address, and wait for a clear yes. "
+    "Then call place_order with this confirmation_id."
+)
+TWO_YESES = (
+    f"{ONE_YES} That will not order yet: it returns a second_confirmation_id. Tell the user why, "
+    "wait for a second yes, and call place_order again with that id."
+)
+
+SAY_THE_BUDGET = " Say clearly that it is over their usual budget."
+
+
 class Preview(CartOut):
     delivery_address: str
     confirmation_id: str
     expires_at: datetime
     will_ask_again_because: list[str]
-    next_step: str = (
-        "Show the user this cart, total and address, and wait for a clear yes. "
-        "Then call place_order with this confirmation_id."
-    )
+    warning: str | None = Field(description="Tell the user this before you ask for the yes")
+    next_step: str
 
 
 class OrderLine(BaseModel):
@@ -90,12 +100,18 @@ def preview_order(session: Session, person: Profile) -> Preview:
         raise Refused("The cart is empty.")
     _refuse_unorderable(person, contents)
     confirmation = _confirm(session, person, contents, asked_twice=False)
+    reasons = _ask_again_because(contents.total)
+    over_budget = contents.total > person.budget_rupees
     return Preview(
         **view_cart(session, person).model_dump(),
         delivery_address=person.address,
         confirmation_id=confirmation.id,
         expires_at=confirmation.expires_at,
-        will_ask_again_because=_ask_again_because(contents.total, person),
+        will_ask_again_because=reasons,
+        warning=f"This is over your usual budget of ₹{person.budget_rupees:,}."
+        if over_budget
+        else None,
+        next_step=(TWO_YESES if reasons else ONE_YES) + (SAY_THE_BUDGET if over_budget else ""),
     )
 
 
@@ -122,7 +138,7 @@ def place_order(session: Session, person: Profile, confirmation_id: str) -> Plac
     # The restaurant may have closed, or the user may have added an allergy, since then.
     _refuse_unorderable(person, contents)
 
-    reasons = _ask_again_because(contents.total, person)
+    reasons = _ask_again_because(contents.total)
     if reasons and not confirmation.asked_twice:
         second = _confirm(session, person, contents, asked_twice=True)
         return PlaceResult(
@@ -176,13 +192,8 @@ def _refuse_unorderable(person: Profile, contents: Contents) -> None:
         raise Refused(f"This cart can't be ordered. {' '.join(problems)}")
 
 
-def _ask_again_because(total: int, person: Profile) -> list[str]:
-    reasons = []
-    if total > ASK_AGAIN_ABOVE:
-        reasons.append(f"above ₹{ASK_AGAIN_ABOVE:,}")
-    if total > person.budget_rupees:
-        reasons.append(f"over your usual budget of ₹{person.budget_rupees:,}")
-    return reasons
+def _ask_again_because(total: int) -> list[str]:
+    return [f"above ₹{ASK_AGAIN_ABOVE:,}"] if total > ASK_AGAIN_ABOVE else []
 
 
 def _confirm(

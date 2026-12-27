@@ -67,7 +67,7 @@ def past_chat(caller: WebUser, session: SessionDep) -> PastChat:
     """What Genie remembers of the chat, so the page can show it again."""
     # The number first. If a turn is saved in between, the page only has to look again.
     latest = memory.latest_turn(session, caller.user_id)
-    lines = memory.as_shown(memory.recent_messages(session, caller.user_id))
+    lines = memory.as_shown(memory.recent_messages(session, caller.user_id, in_full=True))
     return PastChat(latest_turn=latest, lines=lines)
 
 

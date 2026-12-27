@@ -73,7 +73,7 @@ A prompt can say "always ask before ordering", but a model can forget it, misrea
 
 - It is random, belongs to one user, lasts 10 minutes and works once.
 - It holds a fingerprint of the cart: dishes, quantities, prices, city and address. If any of these changes, it stops working.
-- Above ₹2,000, or over the user's own budget, `place_order` doesn't order. It returns a second id, and only that one works.
+- Above ₹2,000, `place_order` doesn't order. It returns a second id, and only that one works. Over the user's own budget there is a warning, and one yes is enough.
 
 The shop can't see whether a person really said yes: another AI could preview and order by itself. Even then the food is safe and the cart is exactly the previewed one. Genie does see the chat, so it adds that last check in code (`app/genie/yes_check.py`).
 
@@ -108,6 +108,7 @@ erDiagram
     dishes ||--o{ cart_items : "is in"
     users ||--o{ order_confirmations : previews
     order_confirmations ||--o| orders : allows
+    users ||--o{ orders : owns
     orders ||--|{ order_items : contains
     users ||--o{ chat_turns : "talks in"
     users ||--o{ model_calls : uses
@@ -130,7 +131,8 @@ erDiagram
 | One key per user for MCP | It works in the Claude app and Claude Code, and matches the contest's test token | No "log in with Twiggy" screen in other apps |
 | Request limits and the "one message at a time" lock kept in memory | No extra service to run | They work for one server only, and reset on a restart |
 | `is_open` alone decides if a restaurant takes orders | It is the dataset's rule. With the opening hours too, everything would be closed from 2 to 10 AM | Someone can order breakfast at midnight |
-| The free Gemini plan | It costs nothing and handles this job | 15 requests a minute and 500 a day for each model, shared by everyone. A second model, with limits of its own, answers when the first has reached one (`app/genie/backup.py`). Google may read the chats, so we never send the address |
+| A search reads all dishes of the city, about 500, and checks them in Python | The safety check exists once, for the search, the menu and the cart. It takes 24 ms | With 100,000 dishes, the database would have to do more |
+| The free Gemini plan | It costs nothing and handles this job | 15 requests a minute and 500 a day for each model, shared by everyone. A second model, with limits of its own, answers when the first can't (`app/genie/backup.py`). Google may read the chats, so we never send the address |
 
 ## Known limits
 
@@ -138,7 +140,8 @@ erDiagram
 - The rules follow the account, not the person. A friend with other allergies needs their own account.
 - We can only check the seven allergens in the dataset. Any other allergy is refused at sign-up, not silently ignored.
 - Speech works in Chrome, Edge and Safari, and it is set to Indian English, so spoken Hindi words can be misheard.
-- Logging out ends the login on every device, but not the key for AI apps. Making a new key cancels that one. There is no "change password" yet.
+- Logging out ends the login on every device, but not the key for AI apps. Making a new key or changing the password cancels that one.
+- A diet said only in the chat, like "I'm vegetarian", is up to the AI. The cart and orders check the diet in the profile.
 - An allergy said only in the chat protects the search and the menu, if the AI passes it on (`without_allergens`). The cart and orders check only the profile. So Genie asks the user to save it there, and the page shows a note by code, not by the AI.
 - Delivery time is measured from the city's centre, because we don't turn addresses into map points.
 - If the server restarts during an answer, that answer can be cut off. The cart and orders stay correct.
@@ -152,7 +155,7 @@ erDiagram
 | `app/genie/` | The loop, the yes check, chat memory, the model connection and the daily limits |
 | `app/models.py`, `migrations/` | The tables |
 | `app/ideas.py`, `app/weather.py` | Suggestions for the time and the weather. They pass the same safety check as the cart |
-| `app/status.py` | Whether the database and Genie's AI work, for the status section |
+| `app/status.py` | For the status section: does the database answer, and has Genie a key and room under our own daily limit? |
 | `web/` | The pages. `web/src/tools.json` is the guide to the 8 tools, and a test compares it with the real server |
 | `tests/test_traps.py` | 25 ordering traps, run through `/mcp` on the real dataset |
 | `evals/` | The exam for Genie |

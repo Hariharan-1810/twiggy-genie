@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { flushSync } from "react-dom";
 
 /** The page named after the # in the address, so the browser's back button works. */
 export function useView<Name extends string>(names: readonly Name[], first: Name): Name {
@@ -8,11 +7,8 @@ export function useView<Name extends string>(names: readonly Name[], first: Name
 
   useEffect(() => {
     function move() {
-      const next = read();
-      // Fades from the old page to the new one, where the browser knows how.
-      if (document.startViewTransition) {
-        document.startViewTransition(() => flushSync(() => setView(next)));
-      } else setView(next);
+      // No fade between the pages: the browser's own one crashed Safari's engine in our tests.
+      setView(read());
       scrollTo(0, 0);
     }
     addEventListener("hashchange", move);

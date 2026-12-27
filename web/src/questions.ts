@@ -84,7 +84,7 @@ export const WHAT_IFS: WhatIf[] = [
   {
     question: "What if the order is above ₹2,000?",
     person: { ...VEG, budget: 5000 },
-    who: "A vegetarian with a budget of ₹5,000",
+    who: "A vegetarian who orders 10 dosas",
     async run(use, say) {
       const { confirmation_id } = await preview(use, 10);
       say("You say yes.");

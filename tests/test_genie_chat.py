@@ -531,3 +531,20 @@ def test_the_latest_order_is_the_newest_one(asha: httpx2.Client) -> None:
 
 def test_the_latest_order_needs_a_login(server: str) -> None:
     assert httpx2.get(f"{server}/api/orders/latest").status_code == 401
+
+
+def test_genie_knows_the_users_usual_from_their_past_orders(
+    asha: httpx2.Client, genie_is: Callable[[Model], None]
+) -> None:
+    genie = FakeModel(says("What do you like?"), says("Your usual, the Dosa?"))
+    genie_is(genie)
+    chat(asha, "my usual please")
+
+    asha.post("/api/cart", json={"dish_id": "DOSA"})
+    preview = asha.post("/api/orders/preview").json()
+    asha.post("/api/orders", json={"confirmation_id": preview["confirmation_id"]})
+    chat(asha, "my usual please")
+
+    before, after = genie.told
+    assert "no past orders" in before
+    assert "Dosa from Chaat Hub" in after

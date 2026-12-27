@@ -137,6 +137,7 @@ def get_ideas(
     session: Session, person: Profile, now: datetime, weather: Weather | None = None
 ) -> Ideas:
     hour = now.astimezone(INDIA).hour
+    # The last meal that has started. Before 5 AM none has, and it is still the late bite.
     meal, _, for_meal = next((one for one in reversed(MEALS) if hour >= one[1]), MEALS[-1])
     why, for_weather = WEATHER.get(weather.feels, ("", [])) if weather else ("", [])
 
@@ -149,7 +150,7 @@ def get_ideas(
     taken = {idea.dish for idea in best}
     others = [idea for idea in [*fits_weather, *fits_meal[1:]] if idea.dish not in taken]
     return Ideas(
-        meal=meal, weather=weather, dishes=[*best, *others[:1]], usual=_usual(session, person)
+        meal=meal, weather=weather, dishes=[*best, *others[:1]], usual=usual_of(session, person)
     )
 
 
@@ -163,7 +164,7 @@ def _can_order(session: Session, person: Profile) -> set[str]:
     }
 
 
-def _usual(session: Session, person: Profile) -> Usual | None:
+def usual_of(session: Session, person: Profile) -> Usual | None:
     """The dish in most of this person's orders. The latest one, if two are equal."""
     times = func.count()
     mine = (

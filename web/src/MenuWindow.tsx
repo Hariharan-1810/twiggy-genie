@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AddToCart } from "./AddToCart";
-import { type Cart, call, rupees } from "./api";
+import { call, rupees } from "./api";
+import type { Basket } from "./useBasket";
 import { Window } from "./Window";
 
 type Dish = {
@@ -20,20 +21,22 @@ type Menu = {
   accepting_orders: boolean;
   dishes: Dish[];
 };
-type Props = { restaurantId: string; onAdded: () => void; onClose: () => void };
+type Props = {
+  restaurantId: string;
+  basket: Basket;
+  onAdded: () => void;
+  onClose: () => void;
+};
 
 /** One menu. Unsafe dishes stay visible, with the reason instead of a button. */
-export function MenuWindow({ restaurantId, onAdded, onClose }: Props) {
+export function MenuWindow({ restaurantId, basket: { cart, setCart }, onAdded, onClose }: Props) {
   const [menu, setMenu] = useState<Menu>();
-  const [cart, setCart] = useState<Cart>();
   const [problem, setProblem] = useState("");
 
   useEffect(() => {
-    Promise.all([call("GET", `/restaurants/${restaurantId}/menu`), call("GET", "/cart")])
-      .then(async ([menu, cart]) => {
-        setMenu(await menu.json());
-        setCart(await cart.json());
-      })
+    call("GET", `/restaurants/${restaurantId}/menu`)
+      .then((reply) => reply.json())
+      .then(setMenu)
       .catch((error: Error) => setProblem(error.message));
   }, []);
 

@@ -104,7 +104,10 @@ def _as_caller() -> Generator[tuple[Session, Profile]]:
 DishId = Annotated[str, Field(description="A dish id from search_restaurants or get_menu")]
 Quantity = Annotated[
     int,
-    Field(description="How many in total, not how many to add. At most 50. 0 removes the dish"),
+    Field(
+        description="How many in total, not how many to add. 1 if left out, at most 50. "
+        "0 removes the dish"
+    ),
 ]
 ReplaceCart = Annotated[
     bool,
@@ -166,7 +169,9 @@ def get_menu(
         return catalogue.get_menu(session, person, restaurant_id, without_allergens)
 
 
-def add_to_cart(dish_id: DishId, quantity: Quantity, replace_cart: ReplaceCart = False) -> CartOut:
+def add_to_cart(
+    dish_id: DishId, quantity: Quantity = 1, replace_cart: ReplaceCart = False
+) -> CartOut:
     """Set how many of a dish are in the cart, and return the new cart.
 
     Refuses a dish that breaks the user's diet or allergies. Nothing the user says in chat can
@@ -195,8 +200,8 @@ def preview_order() -> Preview:
 def place_order(confirmation_id: ConfirmationId) -> PlaceResult:
     """Order the previewed cart. Call this only after the user saw the preview and said yes.
 
-    Check order_placed in the answer. If it is false, the order is large or over the user's
-    budget: ask the user a second time, then call this again with second_confirmation_id.
+    Check order_placed in the answer. If it is false, the order is above 2,000 rupees: ask the
+    user a second time, then call this again with second_confirmation_id.
     """
     with _as_caller() as (session, person):
         return orders.place_order(session, person, confirmation_id)
@@ -231,7 +236,7 @@ def _tool(function: Callable[..., Any], hints: ToolAnnotations) -> Tool:
     tool = Tool.from_function(function, description=getdoc(function), annotations=hints)
     inputs = tool.fn_metadata.arg_model
     inputs.model_config["extra"] = "forbid"
-    inputs.model_rebuild(force=True)
+    inputs.model_rebuild(force=True)  # or the line above would come too late to count
     tool.parameters["additionalProperties"] = False
     return tool
 

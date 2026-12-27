@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { type Answer, useTool } from "./mcp";
+import { type Answer, callTool } from "./mcp";
 import { WHAT_IFS } from "./questions";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -13,7 +13,7 @@ function serverSays(body: unknown) {
 test("a tool is used with the key, and its answer comes back", async () => {
   const fetch = serverSays({ result: { isError: false, structuredContent: { total_rupees: 5 } } });
 
-  expect(await useTool("tg_key", "view_cart", {})).toEqual({ total_rupees: 5 });
+  expect(await callTool("tg_key", "view_cart", {})).toEqual({ total_rupees: 5 });
 
   const [url, request] = fetch.mock.calls[0]!;
   expect(url).toBe("/mcp");
@@ -27,14 +27,21 @@ test("a tool is used with the key, and its answer comes back", async () => {
 test("a refusal is an answer, without the MCP library's own words", async () => {
   const text = "Error executing tool place_order: Not ordered. That id isn't valid.";
   serverSays({ result: { isError: true, content: [{ type: "text", text }] } });
-  expect(await useTool("k", "place_order", {})).toEqual({
+  expect(await callTool("k", "place_order", {})).toEqual({
     error: "Not ordered. That id isn't valid.",
   });
 });
 
 test("no usable answer is a problem, not a refusal", async () => {
   serverSays({ error: "Too many calls" });
-  await expect(useTool("k", "view_cart", {})).rejects.toThrow("didn't answer");
+  await expect(callTool("k", "view_cart", {})).rejects.toThrow("didn't answer");
+});
+
+test("without internet it says so in plain words", async () => {
+  vi.stubGlobal("fetch", async () => {
+    throw new TypeError("Failed to fetch");
+  });
+  await expect(callTool("k", "view_cart", {})).rejects.toThrow("didn't answer");
 });
 
 test("a yes that is sent twice uses the same id both times", async () => {

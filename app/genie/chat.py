@@ -12,10 +12,13 @@ from starlette.concurrency import run_in_threadpool
 
 from app.db import get_engine
 from app.genie import memory
+from app.genie.instructions import about_the_usual
 from app.genie.loop import Send, run_turn
 from app.genie.model import TRY_AGAIN, Model
 from app.genie.tools import open_tools
 from app.genie.usage import LimitedModel
+from app.ideas import usual_of
+from app.models import Profile
 
 log = logging.getLogger(__name__)
 
@@ -87,7 +90,7 @@ async def _take_turn(
     if latest != seen_turn:
         await send("moved_on", MOVED_ON)
         return {}
-    limited = LimitedModel(model, user_id)
+    limited = LimitedModel(model, user_id, await run_in_threadpool(_about_user, user_id))
     try:
         async with open_tools(our_address, key) as tools:
             turn = await run_turn(message, history, limited, tools, send)
@@ -105,6 +108,11 @@ async def _take_turn(
 def _chat_so_far(user_id: uuid.UUID) -> tuple[int, list[types.Content]]:
     with Session(get_engine()) as session:
         return memory.latest_turn(session, user_id), memory.recent_messages(session, user_id)
+
+
+def _about_user(user_id: uuid.UUID) -> str:
+    with Session(get_engine()) as session:
+        return about_the_usual(usual_of(session, session.get_one(Profile, user_id)))
 
 
 def _save(user_id: uuid.UUID, turn: Sequence[types.Content]) -> int:

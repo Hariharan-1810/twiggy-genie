@@ -27,6 +27,7 @@ class FakeModel:
     def __init__(self, *replies: Script) -> None:
         self._replies = iter(replies)
         self.seen: list[list[types.Content]] = []
+        self.told: list[str] = []  # the instructions at each step
 
     async def ask(
         self,
@@ -36,6 +37,7 @@ class FakeModel:
         on_words: SendWords,
     ) -> Reply:
         self.seen.append(list(messages))
+        self.told.append(instructions)
         reply = next(self._replies)
         if isinstance(reply, Exception):
             raise reply

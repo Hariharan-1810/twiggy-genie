@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { call } from "./api";
 import { type Call, McpCall } from "./McpCall";
-import { useTool } from "./mcp";
+import { callTool } from "./mcp";
 import { WHAT_IFS, type WhatIf } from "./questions";
 
 /** Questions on one side, and what our server really answers on the other. */
@@ -32,7 +32,7 @@ export function WhatIfs() {
       await whatIf.run(
         async (tool, inputs) => {
           setLines((before) => [...before, { tool, inputs }]);
-          const answer = await useTool(token, tool, inputs);
+          const answer = await callTool(token, tool, inputs);
           setLines((before) => [...before.slice(0, -1), { tool, inputs, answer }]);
           return answer;
         },

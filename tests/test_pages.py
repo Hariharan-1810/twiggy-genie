@@ -16,6 +16,7 @@ def test_the_browser_runs_only_our_own_scripts(path: str) -> None:
     assert "unsafe" not in rules
     assert "frame-ancestors 'none'" in rules, "no other website may show our page inside its own"
     assert headers["x-content-type-options"] == "nosniff"
+    assert headers["strict-transport-security"] == "max-age=31536000", "always over https"
 
 
 @pytest.mark.parametrize(("body", "status"), [(b"not json", 422), (b"x" * (64 * 1024 + 1), 413)])

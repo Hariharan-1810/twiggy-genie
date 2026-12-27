@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type Cart, call } from "./api";
 import { Window } from "./Window";
 
@@ -16,16 +16,26 @@ export function AddToCart({ dish, restaurant, cart, onCart, onChange }: Props) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [asksToSwap, setAsksToSwap] = useState(false);
+  const button = useRef<HTMLButtonElement>(null); // "Add", or plus once there is one
+  const wasPressed = useRef(false);
   const quantity = cart?.items.find((item) => item.dish_id === dish.id)?.quantity ?? 0;
   const isOtherCart = Boolean(cart?.items.length) && cart?.restaurant_name !== restaurant;
+
+  // "Add" turns into plus and minus. The keyboard's place moves along, instead of getting lost.
+  useEffect(() => {
+    if (wasPressed.current) button.current?.focus();
+    wasPressed.current = false;
+  }, [quantity > 0]);
 
   // One change at a time, and each starts from the server's answer to the last one. Otherwise
   // a quick plus and minus would both count from the same old number.
   async function set(wanted: number, replace_cart = false) {
+    if (busy) return;
     if (isOtherCart && !replace_cart) return setAsksToSwap(true);
     setAsksToSwap(false);
     setProblem("");
     setBusy(true);
+    wasPressed.current = quantity === 0 || wanted === 0;
     try {
       const change = { dish_id: dish.id, quantity: wanted, replace_cart };
       onCart(await (await call("POST", "/cart", change)).json());
@@ -42,22 +52,23 @@ export function AddToCart({ dish, restaurant, cart, onCart, onChange }: Props) {
         <span className="stepper">
           <button
             aria-label={`One ${dish.name} less`}
-            disabled={busy}
+            aria-disabled={busy} // a really disabled button would lose the keyboard's place
             onClick={() => set(quantity - 1)}
           >
             −
           </button>
           <span aria-label={`${quantity} in your cart`}>{quantity}</span>
           <button
+            ref={button}
             aria-label={`One ${dish.name} more`}
-            disabled={busy}
+            aria-disabled={busy}
             onClick={() => set(quantity + 1)}
           >
             +
           </button>
         </span>
       ) : (
-        <button className="add" disabled={busy || !cart} onClick={() => set(1)}>
+        <button ref={button} className="add" disabled={busy || !cart} onClick={() => set(1)}>
           Add
           <span className="hidden"> {dish.name} to your cart</span>
         </button>

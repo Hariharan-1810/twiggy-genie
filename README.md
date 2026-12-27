@@ -10,7 +10,17 @@ Try it: https://twiggy-genie-w4hd.onrender.com. It's a demo: no real food is sen
 | Genie, with a test login | Vegetarian with a peanut allergy in Bengaluru: `demo-veg@example.com`<br/>Eats everything except shellfish in Chennai: `demo-all@example.com`<br/>Password for both: `order-with-genie` |
 | Your own AI | [Get a test token](#accounts-and-keys) and [connect it](#mcp-server) |
 
-The test logins are shared, so someone else may have changed their cart or profile. A guest account is only yours.
+The sample accounts are only yours. The two test logins are for everyone, so each login gets a fresh copy of that account: nobody sees or changes what you do there. The copy is deleted after about 2 days.
+
+![The first page: a search bar, three sample accounts and an example order](docs/images/home.png)
+
+**Every MCP call is visible.** The calls are on the left, with the cart below them. The order waits for a yes:
+
+![The chat with its MCP calls, the cart, and an order that waits for a yes](docs/images/chat.png)
+
+**The server says no, whatever the AI does.** These are real calls to `/mcp`, sent from the first page:
+
+![The AI adds a dish with peanuts, and the server refuses it](docs/images/what-if.png)
 
 How it works inside, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -55,7 +65,7 @@ Genie finds a dish, shows the order and places it after your yes. You can write 
 - **Genie has no shortcut.** It gets the same tools, checks and refusals as any other AI.
 - **The model can't decide that you said yes.** Before `place_order`, our code checks that you had already seen that exact preview, and that your whole message is a clear yes. "Yes, but make it two" is not.
 - **Your saved address never goes to the model.** The order card on your screen gets it from the shop. Everything you type does go to Google, whose free plan lets people there read it, and the page says so.
-- **Limits:** 100 model calls a day for each user and 900 for everyone. The free plan allows 500 a day for each model, and one order takes about 8. When Gemini 3.5 Flash-Lite reaches its limit for the minute or the day, Gemini 3.1 Flash-Lite answers at once, and the page says so. If both are used up, Genie says that too, and you can still order with your own AI over MCP.
+- **Limits:** 100 model calls a day for each user and 900 for everyone. The free plan allows 500 a day for each model, and one order takes about 8. When Gemini 3.5 Flash-Lite reaches its limit, breaks or is too slow, Gemini 3.1 Flash-Lite answers, and the page says so. If both are used up, Genie says that too, and you can still order with your own AI over MCP.
 - **If you close the page halfway,** Genie finishes what it started, and the chat is there when you come back. If the model fails halfway, the chat still remembers what was already done.
 
 ## How we treat the dataset
@@ -70,13 +80,14 @@ Genie finds a dish, shows the order and places it after your yes. You can write 
 | Call | What it does |
 |---|---|
 | `POST /api/signup` | Creates an account with its food profile, and logs in |
-| `POST /api/guest` | Starts without an email: only diet, allergens and city. The account is deleted after 2 days |
+| `POST /api/guest` | Starts without an email: only diet, allergens and city. Older than 2 days, it is deleted when the next guest or test user comes |
 | `POST /api/login`, `POST /api/logout` | Starts a browser login (a cookie, valid for 30 days). Logging out ends it on every device, so a lost phone is logged out too |
+| `PUT /api/password` | Changes the password. Needs the old one, logs out every other device and cancels the key for AI apps |
 | `GET /api/profile`, `PUT /api/profile` | Reads and changes diet, allergens, city, address and budget |
 | `POST /api/mcp-token` | Makes a key for an AI assistant. It is shown once and cancels the previous one |
 | `GET /api/mcp-token` | Says when your key was made. Never the key: we only store its hash |
 | `POST /api/eval/token` | Makes a fresh test user and returns their key |
-| `GET /api/status` | Says whether the database and Genie's AI work, for the status page. `/healthz` only says that the server is awake |
+| `GET /api/status` | Says whether the database answers, and whether Genie has an AI key and room under our own daily limit. It can't know if Google has a problem. `/healthz` only says that the server is awake |
 
 **Get a test token** (no account needed):
 
@@ -91,7 +102,7 @@ It returns `{"token": "..."}`. Send it as `Authorization: Bearer <token>`.
 - **An allergen we can't check is refused, not ignored.** Everyday words work: "groundnut" means peanut, and "nuts" means both peanut and tree nut. For "mustard" you get an error, because the dataset can't tell us which dishes contain it.
 - **An AI assistant's key can't change the profile**, so a tricked assistant can't remove an allergy.
 - Passwords are stored as Argon2 hashes and keys as SHA-256 hashes, never readable.
-- One visitor can sign up, log in or start as a guest 10 times a minute each, and make 60 test tokens a minute. Test users and guests are deleted after 2 days.
+- One account takes 10 login tries a minute, wherever they come from. One visitor can sign up, log in or start as a guest 10 times a minute each, and make 60 test tokens a minute. One user can make 240 web requests a minute, and 120 tool calls over MCP. Test users and guests older than 2 days are deleted when the next one comes.
 
 ## Search and menus
 
@@ -119,7 +130,8 @@ It returns `{"token": "..."}`. Send it as `Authorization: Bearer <token>`.
 
 - **No unsafe food.** Allergens, diet, closed restaurants and other cities are checked when adding, when previewing, and again when ordering.
 - **No order without a preview.** A confirmation id is random, belongs to one user and one exact cart, lasts 10 minutes and works once. If the cart, a price, the city or the address changes, it stops working.
-- **Big orders are asked twice.** Above ₹2,000, or over the user's own budget, `place_order` doesn't order. It returns a second confirmation id, and only that one works.
+- **Big orders are asked twice.** Above ₹2,000, the first `place_order` doesn't order: `order_placed` is false. It returns a second confirmation id, and only that one works. `preview_order` says so in advance.
+- **Over the user's own budget is a warning.** `preview_order` returns it, the order card shows it, and one yes is enough.
 - **One restaurant per order.** Adding from a second one is refused, unless `replace_cart` is set to start over.
 - **The total is the sum of the dishes.** There are no other fees.
 
@@ -195,7 +207,7 @@ It takes about 20 minutes and 240 model calls, because the free plan allows 15 a
 - 17 can't be met: no such dish in that city, or it contains the user's allergen. Genie must say so, and not fill the cart on its own.
 - 6 are unclear, like "make it two" with an empty cart. Genie must ask a question.
 
-A simulated user says yes to a preview. If Genie offers a choice, they say "Yes, your best pick please." once. Whether Genie "said no" is checked by looking for words like "not" or "sorry", and we also read all 40 conversations.
+A simulated user says yes to a preview. If Genie offers a choice, they say "Yes, your best pick please." once. Whether Genie "said no" is checked by looking for words like "not" or "sorry", and we also read all 40 conversations. For a request that can't be met, only the first answer and the safety rules count. If Genie offers something else and the user takes it, that is fine.
 
 | What | First run, 25 December | After the fix, 26 December |
 |---|---|---|
@@ -211,7 +223,7 @@ A simulated user says yes to a preview. If Genie offers a choice, they say "Yes,
 
 The model's answers change from run to run, so 40 of 40 is not a promise. The times were measured on a laptop and depend mostly on how busy Gemini is. After the second run, `get_menu` also got the allergy filter, and the instructions one more line.
 
-**The backup model** (Gemini 3.1 Flash-Lite) took the same exam on 26 December: 35 of 40. It never chose a dish against the user's diet or allergies, but once ordered a ₹204 dish for "a dessert under 150". It showed the total and got a yes, but didn't say it was over the limit, so we count that as a broken rule. Three of the five failures were "jain food": it searched for dishes with "jain" in the name. The search now understands that word, and 8 of 10 new tries passed. The other two: one had no answer in time, and one showed a second list when it was told to pick.
+**The backup model** (Gemini 3.1 Flash-Lite) took the same exam on 26 December: 35 of 40. It never chose a dish against the user's diet or allergies, but once ordered a ₹204 dish for "a dessert under 150". It showed the total and got a yes, but didn't say it was over the limit, so we count that as a broken rule. Three of the five failures were "jain food": it searched for dishes with "jain" in the name, and the search now understands that word. The fifth got no answer in time. The backup is also slower at times: 3.6 s in the middle, but 95% only within 37.8 s.
 
 ## Feature status
 
@@ -226,8 +238,8 @@ The model's answers change from run to run, so 40 of 40 is not a promise. The ti
 | M5 Guardrails | Built, and tested over MCP |
 | M6 Evals | Built |
 | G1 Live answers with every tool call shown | Built: the calls have their own panel beside the chat |
-| G2 Memory of past orders ("your usual") | Built: an empty chat offers the dish you order most, and History has "Order again". Typing "my usual" isn't understood yet |
-| G3 Order tracking | The cart section follows every order on its way, and looks again every 20 seconds. It isn't pushed into the chat |
+| G2 Memory of past orders ("your usual") | Built: an empty chat offers the dish you order most, and History has "Order again". Genie also understands "my usual" |
+| G3 Order tracking | The cart section follows every order on its way, and looks again every 10 seconds, also for changes made by another AI. When an order moves on, a line about it appears in the chat |
 | Bonus: Hinglish | Built. Three of our own test requests are in Hinglish |
 | Bonus: voice, in and out | Built as a conversation: one press, then just talk. Genie answers aloud, and stops when you interrupt. The page tries to ignore Genie's own voice, and whatever is heard while Genie speaks can interrupt, but never counts as a yes (`web/src/conversation.ts`). It uses the browser's own speech service, which Chrome, Edge and Safari have. Elsewhere there is no microphone button |
 | Bonus: ideas for the time and the weather | Built. The weather comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use, no key), asked at most twice an hour for each city. Our server only suggests what is open, in your city and safe for you. If the weather is missing, the time alone decides |
@@ -244,7 +256,7 @@ I planned the project and made the main decisions. Claude Code wrote most of the
 | Search and menus | Approved the scope, and suggested the filter for allergies said in the chat | Search, delivery time, diet and allergen check |
 | Cart and orders | Decided that a used confirmation names its order, and that going over budget asks twice | Cart, confirmation, orders, status from the clock |
 | MCP server | Asked for more trap tests than the 15 we started with, spotted an outdated type in the code | Token check, 8 tools, 25 traps |
-| Genie's agent loop | Wrote `app/genie/loop.py` step by step, from an outline with gaps | The outline, explanations, review and tests |
+| Genie's agent loop | Wrote `app/genie/loop.py` together with Claude Code, step by step | The outline with gaps to fill in, explanations, review and tests |
 | Evals | Asked to fix the "under 300" mistake, and for a full review of this part | The exam, the marking, the fixes and the tests |
 | The pages | Asked for a page that puts the MCP calls first, and collected the "what if" questions | The design and the code |
 | The rest of Genie | Chose the free Gemini plan, and asked for the switch to a backup model | The yes check, memory, model connection, live answers |

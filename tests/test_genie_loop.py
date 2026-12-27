@@ -221,13 +221,13 @@ async def test_turn_cannot_preview_and_order_in_one_go(tools: Tools) -> None:
     assert await orders_placed(tools) == 0
 
 
-async def test_turn_over_budget_needs_a_second_yes(tools: Tools) -> None:
-    await tools.use("add_to_cart", {"dish_id": "FEAST", "quantity": 1})
+async def test_turn_with_a_big_order_needs_a_second_yes(tools: Tools) -> None:
+    await tools.use("add_to_cart", {"dish_id": "FEAST", "quantity": 3})
     first = await run_turn(
         "order it", [], FakeModel(uses("preview_order"), says("Shall I?")), tools, Screen()
     )
 
-    pushy = FakeModel(place_with_latest_id, place_with_latest_id, says("It's ₹1,000. Sure?"))
+    pushy = FakeModel(place_with_latest_id, place_with_latest_id, says("It's ₹3,000. Sure?"))
     second = await run_turn("yes", first, pushy, tools, Screen())
     assert await orders_placed(tools) == 0
 

@@ -182,6 +182,7 @@ def test_long_answers_of_older_turns_are_left_out(db: Session) -> None:
         memory.save_turn(db, user, [full[0], *search, *full[1:]])
 
     messages = memory.recent_messages(db, user)
+    assert "DOSA" in str(memory.recent_messages(db, user, in_full=True)[:6]), "the page shows it"
     oldest, newer = messages[:6], messages[6:]
 
     assert "DOSA" not in str(oldest)

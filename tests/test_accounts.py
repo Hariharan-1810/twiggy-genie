@@ -11,11 +11,14 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, delete, func, select, update
 from sqlalchemy.orm import Session
 
+from app import accounts
+from app import api as web_api
 from app.accounts import create_eval_user, create_key, find_key
 from app.db import get_session
 from app.main import app
 from app.models import ApiToken, Profile, User
 from app.profile import EvalProfile
+from app.rate_limit import limiter
 
 PASSWORD = "correct horse battery"
 SIGN_UP: dict[str, Any] = {
@@ -408,3 +411,105 @@ def test_old_test_users_are_deleted_but_real_users_never_are(asha: TestClient, d
     assert find_key(db, old) is None
     assert find_key(db, recent) is not None
     assert asha.get("/api/profile").json() == PROFILE
+
+
+def test_one_user_cannot_keep_the_server_busy(
+    asha: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(web_api, "CALLS_PER_MINUTE", 3)
+    monkeypatch.setattr(limiter, "_clock", lambda: 0.0)  # so a new minute can't start halfway
+    ravi = browser()
+    ravi.post("/api/guest", json=GUEST)
+
+    codes = [asha.get("/api/profile").status_code for _ in range(4)]
+
+    assert codes == [200, 200, 200, 429]
+    assert ravi.get("/api/profile").status_code == 200, "nobody else has to wait"
+
+
+def test_a_misspelt_cart_field_is_refused_not_ignored(asha: TestClient) -> None:
+    reply = asha.post("/api/cart", json={"dish_id": "DOSA", "Quantity": 3})
+    assert reply.status_code == 422
+    assert "Quantity" in reply.text
+
+
+def test_guessing_one_password_from_many_addresses_is_slowed_down(
+    asha: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(limiter, "_clock", lambda: 0.0)  # so a new minute can't start halfway
+    guess = {"email": "Asha@example.com", "password": "wrong-password"}
+    codes = [
+        browser().post("/api/login", json=guess, headers={"cf-connecting-ip": f"1.1.1.{n}"})
+        for n in range(11)
+    ]
+    assert [reply.status_code for reply in codes] == [401] * 10 + [429]
+
+    # Another account isn't slowed down by that.
+    other = {"email": "ravi@example.com", "password": "wrong-password"}
+    assert browser().post("/api/login", json=other).status_code == 401
+
+
+def test_a_shared_test_login_gives_everyone_their_own_copy(client: TestClient) -> None:
+    """Its password is in the README. Nobody may see or change what the last visitor did."""
+    demo = SIGN_UP | {"email": accounts.SHARED_LOGINS[0]}
+    client.post("/api/signup", json=demo)
+    first, second = browser(), browser()
+
+    for visitor in (first, second):
+        reply = visitor.post("/api/login", json={k: demo[k] for k in ("email", "password")})
+        assert reply.json() == PROFILE | {"email": None}
+    changed = PROFILE | {"allergens": []}
+    del changed["email"]
+    first.put("/api/profile", json=changed)
+    first.post("/api/logout")
+
+    assert second.get("/api/profile").json()["allergens"] == ["peanut"]
+    third = browser()
+    third.post("/api/login", json={k: demo[k] for k in ("email", "password")})
+    assert third.get("/api/profile").json()["allergens"] == ["peanut"]
+
+
+def test_a_new_password_ends_every_other_login_and_key(asha: TestClient) -> None:
+    """Someone who changes it may have lost a phone, or a key."""
+    old, new = SIGN_UP["password"], "a-brand-new-one"
+    thief = browser()
+    thief.post("/api/login", json={"email": "asha@example.com", "password": old})
+    key = asha.post("/api/mcp-token").json()["token"]
+
+    assert asha.put("/api/password", json={"old": old, "new": new}).status_code == 204
+
+    assert asha.get("/api/profile").status_code == 200, "this browser stays logged in"
+    assert thief.get("/api/profile").status_code == 401
+    assert browser().get("/api/profile", headers=bearer(key)).status_code == 401
+    logins = [
+        browser().post("/api/login", json={"email": "asha@example.com", "password": password})
+        for password in (old, new)
+    ]
+    assert [reply.status_code for reply in logins] == [401, 200]
+
+
+def test_a_new_password_needs_the_old_one_and_the_website(asha: TestClient) -> None:
+    old = SIGN_UP["password"]
+    key = asha.post("/api/mcp-token").json()["token"]
+
+    wrong = asha.put("/api/password", json={"old": "not-the-old-one", "new": "a-brand-new-one"})
+    assert wrong.status_code == 403
+    assert asha.put("/api/password", json={"old": old, "new": "short"}).status_code == 422
+    ai = browser().put("/api/password", json={"old": old, "new": "x" * 9}, headers=bearer(key))
+    assert ai.status_code == 403
+    guest = browser()
+    guest.post("/api/guest", json=GUEST)
+    assert guest.put("/api/password", json={"old": "x", "new": "x" * 9}).status_code == 403
+
+    assert asha.post("/api/login", json={"email": "asha@example.com", "password": old}).is_success
+
+
+def test_guessing_the_old_password_is_slowed_down(
+    asha: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(limiter, "_clock", lambda: 0.0)
+    codes = [
+        asha.put("/api/password", json={"old": "guess", "new": "x" * 9}).status_code
+        for _ in range(11)
+    ]
+    assert codes == [403] * 10 + [429]

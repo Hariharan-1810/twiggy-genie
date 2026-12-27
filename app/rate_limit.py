@@ -45,16 +45,18 @@ def visitor_address(request: Request) -> str:
     return request.headers.get("cf-connecting-ip", direct)
 
 
+def too_many(wait: int) -> HTTPException:
+    return HTTPException(
+        429, f"Too many tries. Please wait {wait} seconds.", headers={"Retry-After": str(wait)}
+    )
+
+
 def limit(action: str, per_minute: int) -> Any:
     """A route dependency that answers 429 when a visitor calls too often."""
 
     def check(request: Request) -> None:
         wait = limiter.seconds_to_wait(action, visitor_address(request), per_minute)
         if wait:
-            raise HTTPException(
-                429,
-                f"Too many tries. Please wait {wait} seconds.",
-                headers={"Retry-After": str(wait)},
-            )
+            raise too_many(wait)
 
     return Depends(check)

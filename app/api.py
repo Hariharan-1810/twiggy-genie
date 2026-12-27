@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import AfterValidator, BaseModel, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
 from sqlalchemy.orm import Session
 
 from app import accounts, cart, catalogue, orders
@@ -17,10 +17,11 @@ from app.ideas import Ideas, get_ideas
 from app.models import ApiToken, Profile, User
 from app.orders import OrderOut, PlaceResult, Preview
 from app.profile import EvalProfile, ProfileInput, refuse_unstorable
-from app.rate_limit import limit
+from app.rate_limit import limit, limiter, too_many
 from app.weather import weather_in
 
 COOKIE = "genie_session"
+CALLS_PER_MINUTE = 240  # for one user. An open page needs about 15
 
 router = APIRouter(prefix="/api")
 
@@ -38,6 +39,11 @@ class SignUp(ProfileInput):
 class LogIn(BaseModel):
     email: Email
     password: Password
+
+
+class NewPassword(BaseModel):
+    old: Password
+    new: Annotated[Password, Field(min_length=8)]
 
 
 class ProfileOut(BaseModel):
@@ -58,6 +64,8 @@ class AboutToken(BaseModel):
 
 
 class CartChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # a misspelt "quantity" must not mean 1
+
     dish_id: str
     quantity: int = 1
     replace_cart: bool = False
@@ -88,6 +96,8 @@ def signed_in(session: SessionDep, key: Key) -> ApiToken:
     found = accounts.find_key(session, key) if key else None
     if found is None:
         raise HTTPException(401, "Please log in.", headers={"WWW-Authenticate": "Bearer"})
+    if wait := limiter.seconds_to_wait("api", str(found.user_id), CALLS_PER_MINUTE):
+        raise too_many(wait)
     return found
 
 
@@ -132,9 +142,14 @@ def start_as_guest(body: EvalProfile, session: SessionDep, response: Response) -
 
 @router.post("/login", dependencies=[limit("login", 10)])
 def log_in(body: LogIn, session: SessionDep, response: Response) -> ProfileOut:
+    # Also for each account, against guessing one password from many addresses.
+    if wait := limiter.seconds_to_wait("login_account", body.email, 10):
+        raise too_many(wait)
     user = accounts.check_password(session, body.email, body.password)
     if user is None:
         raise HTTPException(401, "Wrong email or password.")
+    if user.email in accounts.SHARED_LOGINS:
+        user = accounts.copy_as_guest(session, user)
     return _log_in(session, user, response)
 
 
@@ -155,6 +170,20 @@ def change_profile(body: ProfileInput, caller: WebUser, session: SessionDep) -> 
     accounts.save_profile(session, caller.user_id, body)
     session.commit()
     return _profile(session, session.get_one(User, caller.user_id))
+
+
+@router.put("/password", status_code=204)
+def change_password(
+    body: NewPassword, caller: WebUser, session: SessionDep, response: Response
+) -> None:
+    """Needs the old one. It logs out every other device and cancels the key for AI apps."""
+    if wait := limiter.seconds_to_wait("password", str(caller.user_id), 10):
+        raise too_many(wait)
+    user = session.get_one(User, caller.user_id)
+    if user.email is None or not accounts.check_password(session, user.email, body.old):
+        raise HTTPException(403, "The old password is wrong.")
+    accounts.change_password(session, user, body.new)
+    _log_in(session, user, response)  # a new login for this browser only
 
 
 @router.get("/mcp-token")

@@ -41,7 +41,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     models = [GeminiModel(key, name, waits_its_turn=name == names[-1]) for name in names]
     # Without a key there is no model, and without a backup's name only the main one.
     app.state.genie_model = (
-        ModelWithBackup(*models) if len(models) == 2 else next(iter(models), None)
+        ModelWithBackup(*models) if len(models) == 2 else models[0] if models else None
     )
     async with mcp.session_manager.run():
         yield

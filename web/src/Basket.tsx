@@ -34,6 +34,7 @@ export function Basket({ cart, orders, onCart, onChange, order }: Props) {
 
   const now = Math.min(place, all.length - 1);
   const card = all[now];
+  const onTheirWay = all.filter((one) => "order" in one).length;
   return (
     <section
       ref={box}
@@ -45,6 +46,7 @@ export function Basket({ cart, orders, onCart, onChange, order }: Props) {
         <span className="small" role="status">
           {!cart ? "Looking…" : !card ? "Empty" : all.length > 1 ? `${now + 1} of ${all.length}` : ""}
         </span>
+        {onTheirWay > 0 && <span className="small closed-total">{onTheirWay} on the way</span>}
         {/* On a phone the cart is closed, so its total has to show that something was added. */}
         {cart && cart.items.length > 0 && (
           <strong className="closed-total">{rupees(cart.total_rupees)}</strong>
@@ -66,7 +68,11 @@ export function Basket({ cart, orders, onCart, onChange, order }: Props) {
         )}
         <div className="scroll">
           {cart && !card && (
-            <p className="empty">Nothing here yet. Your cart and the orders on their way show up here.</p>
+            <p className="empty">
+              {orders.length
+                ? "Nothing in the cart, and nothing on the way. Past orders are in History."
+                : "Nothing here yet. Your cart and the orders on their way show up here."}
+            </p>
           )}
           {card && "cart" in card && (
             <CartCard

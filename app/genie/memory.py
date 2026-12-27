@@ -52,8 +52,10 @@ def latest_turn(session: Session, user_id: uuid.UUID) -> int:
     return session.scalar(newest) or 0
 
 
-def recent_messages(session: Session, user_id: uuid.UUID) -> list[types.Content]:
-    """The latest turns, oldest first, ready to send to the model."""
+def recent_messages(
+    session: Session, user_id: uuid.UUID, *, in_full: bool = False
+) -> list[types.Content]:
+    """The latest turns, oldest first. For the model, long old answers are left out."""
     newest_first = session.scalars(
         select(ChatTurn.messages)
         .where(ChatTurn.user_id == user_id)
@@ -63,7 +65,7 @@ def recent_messages(session: Session, user_id: uuid.UUID) -> list[types.Content]
     recent: list[types.Content] = []
     for age, messages in reversed(list(enumerate(newest_first))):
         turn = [types.Content.model_validate(message) for message in messages]
-        if age >= TURNS_IN_FULL:
+        if age >= TURNS_IN_FULL and not in_full:
             _leave_out_long_answers(turn)
         recent += turn
     return recent

@@ -47,7 +47,7 @@ class Reply:
     input_tokens: int
     output_tokens: int
     seconds: float
-    is_backup: bool = False  # the main model had reached a limit
+    is_backup: bool = False  # the main model couldn't answer
 
     @property
     def tool_calls(self) -> list[types.FunctionCall]:

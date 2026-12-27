@@ -234,6 +234,12 @@ async def test_a_misspelt_input_is_refused_not_ignored(server: str) -> None:
             assert tool.input_schema["additionalProperties"] is False, tool.name
 
 
+async def test_adding_a_dish_without_saying_how_many_adds_one(server: str) -> None:
+    """The contest's own notes say: "add_to_cart with D0001". Nothing more."""
+    async with connect(server, new_token(server)) as client:
+        assert (await use(client, "add_to_cart", dish_id="DOSA"))["items"][0]["quantity"] == 1
+
+
 async def test_empty_filters_mean_no_filter(server: str) -> None:
     """Many AIs send null for everything they don't use."""
     empty = dict.fromkeys(["query", "cuisine", "restaurant_name", "max_price", "min_rating"])

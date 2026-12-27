@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-from app.catalogue import SearchFilters, get_menu, search_restaurants
+from app.catalogue import SearchFilters, _has_words, get_menu, search_restaurants
 from app.db import get_session
 from app.delivery import travel_minutes
 from app.main import app
@@ -104,6 +104,7 @@ def test_the_example_from_the_brief(market: Session) -> None:
             {"query": "Jain idli"},
             lambda d, r: d["jain_friendly"] and "idli" in d["name"].lower(),
         ),
+        ({"query": "brownies"}, lambda d, r: "brownie" in d["name"].lower()),
         ({"query": "dosas masala"}, lambda d, r: "masala dosa" in d["name"].lower()),
         ({"restaurant_name": "dosa junction"}, lambda d, r: "Dosa Junction" in r["name"]),
     ],
@@ -368,3 +369,8 @@ def test_an_allergy_we_cannot_check_is_refused_over_the_web(client: TestClient, 
 
     assert response.status_code == 422
     assert "we can't check dishes for" in response.text
+
+
+@pytest.mark.parametrize(("name", "typed"), [("Prawn Curry", "curries"), ("Brownie", "brownies")])
+def test_a_plural_finds_the_dish(name: str, typed: str) -> None:
+    assert _has_words(name, typed)

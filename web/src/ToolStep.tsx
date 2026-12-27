@@ -7,6 +7,7 @@ type Ticket = {
   items: Dish[];
   total_rupees: number;
   delivery_address?: string;
+  warning?: string | null;
 };
 
 /** What one MCP call means for the user: a note, or the order itself. */
@@ -42,6 +43,7 @@ function OrderTicket({ title, ticket }: { title: string; ticket: Ticket }) {
         <span>Total</span>
         <span>{rupees(ticket.total_rupees)}</span>
       </p>
+      {ticket.warning && <p className="over">{ticket.warning}</p>}
       {/* A saved chat doesn't keep the address. */}
       {ticket.delivery_address && <p>To {ticket.delivery_address}</p>}
     </section>

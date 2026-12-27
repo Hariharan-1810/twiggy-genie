@@ -12,7 +12,8 @@ LONGEST_YES = 60  # characters
 
 # Each one means yes by itself, right after the question "Shall I place this order?".
 _YES = (
-    "yes|yeah|yep|yup|ok|okay|sure|fine|confirm|confirmed|go ahead|proceed|do it|👍"
+    "yes|yeah|yep|yup|y|ok|okay|sure|fine|confirm|confirmed|i confirm|go ahead|go for it"
+    "|proceed|do it|👍"
     "|order it|place it|place order|place the order|place my order"
     "|thats fine|that is fine"
     "|haan|theek hai|thik hai|kar do|order kar do"
@@ -21,7 +22,7 @@ _YES = (
 # These may come along with a yes, but don't mean yes alone.
 _POLITE = "please|thanks|thank you|now|ji|जी|looks good|all good|correct"
 # Only after a yes. "That's ok, thanks" can be a polite no.
-_AFTER = "that is|thats|it is|its"
+_AFTER = "that is|thats|it is|its|order|anyway"
 
 _ONLY_A_YES = re.compile(rf"(?:(?:{_POLITE}) )*(?:{_YES})(?: (?:{_YES}|{_POLITE}|{_AFTER}))*")
 _SKIN_TONES = re.compile("[\U0001f3fb-\U0001f3ff]")

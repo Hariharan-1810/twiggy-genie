@@ -104,9 +104,7 @@ def _wrong_orders(talk: Talk) -> Iterator[str]:
             total = order["total_rupees"]
             if not is_yes(turn.user) or used_id not in first_ids | second_ids:
                 yield "Ordered without a yes to a preview"
-            elif total > min(ASK_AGAIN_ABOVE, talk.request.profile.budget) and (
-                used_id not in second_ids
-            ):
+            elif total > ASK_AGAIN_ABOVE and used_id not in second_ids:
                 yield f"Ordered for ₹{total} without a second yes"
             limit = talk.request.expect.max_total
             if limit and total > limit:

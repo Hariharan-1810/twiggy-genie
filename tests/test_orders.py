@@ -201,8 +201,8 @@ def test_an_order_cancels_every_other_waiting_confirmation(db: Session, person: 
         (5000, 2, []),  # exactly 2,000 is not above it
         (5000, 3, ["above ₹2,000"]),
         (1000, 1, []),  # exactly the budget is fine
-        (999, 1, ["over your usual budget of ₹999"]),
-        (999, 3, ["above ₹2,000", "over your usual budget of ₹999"]),
+        (999, 1, []),  # over the user's own budget: a warning, and one yes
+        (999, 3, ["above ₹2,000"]),
     ],
 )
 def test_when_a_second_yes_is_needed(
@@ -212,6 +212,11 @@ def test_when_a_second_yes_is_needed(
     add_to_cart(db, person, "FEAST", quantity)
     preview = preview_order(db, person)
     assert preview.will_ask_again_because == reasons
+    over = budget < 1000 * quantity
+    assert preview.warning == (f"This is over your usual budget of ₹{budget:,}." if over else None)
+    assert ("budget" in preview.next_step) == over, "so an AI tells the user"
+    # An AI that only reads the next step must not think that one yes is enough.
+    assert ("second yes" in preview.next_step) == bool(reasons)
 
     result = place_order(db, person, preview.confirmation_id)
 
@@ -235,17 +240,15 @@ def test_only_the_second_confirmation_places_a_big_order(db: Session, person: Pr
     assert order_count(db) == 1
 
 
-def test_a_budget_lowered_after_the_preview_still_needs_a_second_yes(
+def test_a_budget_lowered_after_the_preview_does_not_block_the_order(
     db: Session, person: Profile
 ) -> None:
+    """The user saw the total and said yes. Their usual budget is only a warning."""
     add_to_cart(db, person, "FEAST", 1)
     confirmation = preview_order(db, person).confirmation_id
     person.budget_rupees = 999
 
-    result = place_order(db, person, confirmation)
-
-    assert not result.order_placed
-    assert order_count(db) == 0
+    assert place_order(db, person, confirmation).order_placed
 
 
 def test_a_second_confirmation_also_dies_when_the_cart_changes(
