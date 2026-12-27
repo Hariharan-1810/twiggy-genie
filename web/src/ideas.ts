@@ -1,12 +1,34 @@
 // The buttons in an empty chat.
 
+import { call } from "./api";
+
 export type Ideas = {
   meal: string;
   weather: { degrees: number; sky: string } | null;
+  ask_weather: string | null; // where to ask for it, if our server has no weather
   dishes: { why: string; dish: string }[];
   usual: { name: string; restaurant_name: string; times: number } | null;
 };
 export type Idea = { label: string; text: string; isNow?: boolean };
+
+const WEATHER_WITHIN = 4000; // ms. Later than this, the buttons don't change any more
+
+/** Shows our server's ideas. The weather service often refuses our server, because it shares its
+ * internet address with other apps. Then this browser asks, and the ideas are shown again. */
+export async function loadIdeas(show: (ideas: Ideas) => void): Promise<void> {
+  // Only an extra. Without it, the other ideas are still there.
+  try {
+    const ideas: Ideas = await (await call("GET", "/ideas")).json();
+    show(ideas);
+    if (!ideas.ask_weather) return;
+    const reply = await fetch(ideas.ask_weather, { signal: AbortSignal.timeout(WEATHER_WITHIN) });
+    if (!reply.ok) return;
+    const { current } = await reply.json();
+    show(await (await call("GET", `/ideas?${new URLSearchParams(current)}`)).json());
+  } catch {
+    // Whatever was shown stays.
+  }
+}
 
 const MOST = 4; // so they all fit on a small laptop
 const same = (text: string): Idea => ({ label: text, text });

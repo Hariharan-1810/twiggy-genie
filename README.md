@@ -251,7 +251,7 @@ The model's answers change from run to run, so 40 of 40 is not a promise. The ti
 | G3 Order tracking | The cart section follows every order on its way, and looks again every 10 seconds, also for changes made by another AI. When an order moves on, a line about it appears in the chat |
 | Bonus: Hinglish | Built. Three of our own test requests are in Hinglish |
 | Bonus: voice, in and out | Built as a conversation: one press, then just talk. Genie answers aloud, and stops when you interrupt. The page tries to ignore Genie's own voice, and whatever is heard while Genie speaks can interrupt, but never counts as a yes (`web/src/conversation.ts`). It uses the browser's own speech service, which Chrome, Edge and Safari have. Elsewhere there is no microphone button |
-| Bonus: ideas for the time and the weather | Built. The weather comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use, no key), asked at most twice an hour for each city. Our server only suggests what is open, in your city and safe for you. If the weather is missing, the time alone decides |
+| Bonus: ideas for the time and the weather | Built. The weather comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use, no key), asked at most twice an hour for each city. Its free limit counts by internet address, and Render's free servers share theirs, so it often refuses our server. Then your browser asks instead: it sends the city's position, and Open-Meteo sees your internet address, as any website does. Our server only suggests what is open, in your city and safe for you. If the weather is missing, the time alone decides |
 
 ## AI usage log
 

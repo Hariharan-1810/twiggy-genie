@@ -9,7 +9,7 @@ There are two kinds of checks, because there are two kinds of parts:
 
 ## The tests
 
-698 for the server and 97 for the pages (27 December 2026). GitHub runs them on every push, and nothing goes live if one fails.
+705 for the server and 100 for the pages (27 December 2026). GitHub runs them on every push, and nothing goes live if one fails.
 
 | What | Where |
 |---|---|

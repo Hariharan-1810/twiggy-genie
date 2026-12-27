@@ -18,7 +18,7 @@ from app.models import ApiToken, Profile, User
 from app.orders import OrderOut, PlaceResult, Preview
 from app.profile import EvalProfile, ProfileInput, refuse_unstorable
 from app.rate_limit import limit, limiter, too_many
-from app.weather import weather_in
+from app.weather import Readings, weather_in
 
 COOKIE = "genie_session"
 CALLS_PER_MINUTE = 240  # for one user. An open page needs about 15
@@ -221,11 +221,12 @@ def search_restaurants(
 
 
 @router.get("/ideas")
-def suggest(person: Person, session: SessionDep) -> Ideas:
+def suggest(person: Person, session: SessionDep, readings: Annotated[Readings, Query()]) -> Ideas:
     """For an empty chat: dishes for this time and weather, and the user's usual."""
     city = person.city
     session.commit()  # gives the database connection back while we ask for the weather
-    return get_ideas(session, person, datetime.now(UTC), weather_in(city))
+    weather = readings.weather() or weather_in(city)
+    return get_ideas(session, person, datetime.now(UTC), weather)
 
 
 @router.get("/restaurants/{restaurant_id}/menu")

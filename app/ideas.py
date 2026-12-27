@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.cart import why_not_orderable
 from app.models import Dish, Order, OrderItem, Profile, Restaurant
-from app.weather import Weather
+from app.weather import Weather, address_for
 
 INDIA = timezone(timedelta(hours=5, minutes=30))  # all six cities, and no summer time
 
@@ -129,6 +129,7 @@ class Usual(BaseModel):
 class Ideas(BaseModel):
     meal: str
     weather: Weather | None
+    ask_weather: str | None  # without weather: where the browser can ask for it
     dishes: list[Idea]
     usual: Usual | None
 
@@ -150,7 +151,11 @@ def get_ideas(
     taken = {idea.dish for idea in best}
     others = [idea for idea in [*fits_weather, *fits_meal[1:]] if idea.dish not in taken]
     return Ideas(
-        meal=meal, weather=weather, dishes=[*best, *others[:1]], usual=usual_of(session, person)
+        meal=meal,
+        weather=weather,
+        ask_weather=None if weather else address_for(person.city),
+        dishes=[*best, *others[:1]],
+        usual=usual_of(session, person),
     )
 
 

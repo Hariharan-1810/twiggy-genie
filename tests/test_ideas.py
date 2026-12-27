@@ -1,8 +1,10 @@
 """An idea is only worth showing if the person can really order it now."""
 
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Any
 
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -165,3 +167,58 @@ def test_ideas_over_the_web(db: Session) -> None:
         assert found["weather"] is None, "the tests are offline, and the ideas still work"
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def visitor(db: Session) -> Iterator[TestClient]:
+    """A vegetarian guest in Bengaluru, while the weather service refuses our server."""
+    open_market(db)
+    app.dependency_overrides[get_session] = lambda: db
+    client = TestClient(app, base_url="https://testserver")
+    client.post("/api/guest", json={"diet": "veg", "allergens": [], "city": "Bengaluru"})
+    yield client
+    app.dependency_overrides.clear()
+
+
+RAIN = {
+    "temperature_2m": 21.4,
+    "apparent_temperature": 22.0,
+    "precipitation": 0.3,
+    "weather_code": 61,
+}
+
+
+def test_when_our_server_is_refused_the_browser_can_ask_for_the_weather(
+    visitor: TestClient,
+) -> None:
+    ask = httpx2.URL(visitor.get("/api/ideas").json()["ask_weather"])
+    assert ask.host == "api.open-meteo.com"
+    assert set(ask.params) == {"latitude", "longitude", "current"}, "nothing about the user"
+
+    # Open-Meteo's answer also has the time in it, which we don't need.
+    seen = visitor.get("/api/ideas", params=RAIN | {"time": "2026-12-27T11:00"}).json()
+    assert seen["weather"] == {"degrees": 21, "sky": "raining", "feels": "rain"}
+    assert seen["ask_weather"] is None
+
+
+def test_the_weather_from_one_browser_is_never_shown_to_others(visitor: TestClient) -> None:
+    visitor.get("/api/ideas", params=RAIN)
+    assert visitor.get("/api/ideas").json()["weather"] is None
+
+
+@pytest.mark.parametrize(
+    "wrong", [{"weather_code": "nan"}, {"temperature_2m": "inf"}, {"temperature_2m": 9999}]
+)
+def test_nonsense_from_a_browser_is_refused(visitor: TestClient, wrong: dict[str, Any]) -> None:
+    assert visitor.get("/api/ideas", params=RAIN | wrong).status_code == 422
+
+
+def test_half_an_answer_from_a_browser_counts_as_no_weather(visitor: TestClient) -> None:
+    found = visitor.get("/api/ideas", params={"weather_code": 61})
+    assert (found.status_code, found.json()["weather"]) == (200, None)
+
+
+def test_our_pages_may_ask_the_weather_service_and_no_other_site(visitor: TestClient) -> None:
+    rules = visitor.get("/healthz").headers["content-security-policy"].split("; ")
+    assert "connect-src 'self' https://api.open-meteo.com" in rules
+    assert "default-src 'self'" in rules

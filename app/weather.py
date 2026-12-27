@@ -1,15 +1,17 @@
 """The weather in a city now, from Open-Meteo: free for demos like this one, and without a key.
 
-Only the city's position is sent, never anything about a user. It is an extra, so any problem
-simply means "no weather".
+Only the city's position is sent. It is an extra, so any problem simply means "no weather".
+
+Open-Meteo counts requests by internet address, and a free server shares its address with many
+other apps. So it often refuses us. Then the visitor's browser asks, and sends us the answer.
 """
 
 import logging
 from time import monotonic as _clock
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import httpx2
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.profile import CITY_CENTRES
 
@@ -33,6 +35,19 @@ class Weather(BaseModel):
     feels: Literal["rain", "hot", "cold", "mild"]
 
 
+class Readings(BaseModel):
+    """What a visitor's browser got from Open-Meteo. Only that visitor's own ideas use it."""
+
+    temperature_2m: Annotated[float | None, Field(ge=-60, le=60)] = None
+    apparent_temperature: Annotated[float | None, Field(ge=-90, le=90)] = None
+    precipitation: Annotated[float | None, Field(ge=0, le=1000)] = None
+    weather_code: Annotated[int | None, Field(ge=0, le=99)] = None
+
+    def weather(self) -> Weather | None:
+        current = self.model_dump()
+        return None if None in current.values() else _read(current)
+
+
 _known: dict[str, tuple[float, Weather | None]] = {}  # kept in memory: when, and what
 
 
@@ -49,14 +64,18 @@ def weather_in(city: str) -> Weather | None:
     return found
 
 
-def _ask(city: str) -> dict[str, Any]:
+def address_for(city: str) -> str:
+    """Where a browser can ask for the weather itself."""
+    return str(httpx2.URL(URL, params=_question(city)))
+
+
+def _question(city: str) -> dict[str, str | float]:
     latitude, longitude = PLACES[city]
-    place: dict[str, str | float] = {
-        "latitude": latitude,
-        "longitude": longitude,
-        "current": WANTED,
-    }
-    answer = _get(URL, params=place, timeout=ANSWER_WITHIN)
+    return {"latitude": latitude, "longitude": longitude, "current": WANTED}
+
+
+def _ask(city: str) -> dict[str, Any]:
+    answer = _get(URL, params=_question(city), timeout=ANSWER_WITHIN)
     answer.raise_for_status()
     current: dict[str, Any] = answer.json()["current"]
     return current

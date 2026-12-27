@@ -5,8 +5,10 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 RULES = {
     # Load and run only our own files. Text that slips into a page can't run as a script.
+    # The page may talk to us, and to the weather service (app/weather.py says why).
     "Content-Security-Policy": (
-        "default-src 'self'; base-uri 'none'; form-action 'self'; "
+        "default-src 'self'; connect-src 'self' https://api.open-meteo.com; "
+        "base-uri 'none'; form-action 'self'; "
         "frame-ancestors 'none'; object-src 'none'"
     ),
     "X-Content-Type-Options": "nosniff",

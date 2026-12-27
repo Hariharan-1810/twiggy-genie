@@ -26,6 +26,7 @@ flowchart TB
     browser --> api
     browser -- "What if…, with a test key" --> mcp
     api -- "the city only" --> weather
+    browser -- "the city only, when<br/>our server is refused" --> weather
     browser -- "chat, answered live" --> genie
     genie <-- "which tool next?" --> gemini
     genie -- "the user's own key" --> mcp

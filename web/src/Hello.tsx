@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { call, type Profile } from "./api";
+import type { Profile } from "./api";
 import { Facts } from "./Facts";
-import { buttons, type Ideas } from "./ideas";
+import { buttons, loadIdeas, type Ideas } from "./ideas";
 
 type Props = { profile: Profile; onAsk?: (text: string) => void };
 
@@ -10,11 +10,11 @@ export function Hello({ profile, onAsk }: Props) {
   const [found, setFound] = useState<Ideas>();
 
   useEffect(() => {
-    // Only an extra. Without it, the other ideas are still there.
-    call("GET", "/ideas")
-      .then((reply) => reply.json())
-      .then(setFound)
-      .catch(() => {});
+    let isOpen = true; // an answer for an old profile, like another city, comes too late
+    loadIdeas((ideas) => isOpen && setFound(ideas));
+    return () => {
+      isOpen = false;
+    };
   }, [profile]);
 
   return (
