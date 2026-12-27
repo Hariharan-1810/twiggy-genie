@@ -30,12 +30,15 @@ def test_status_says_genie_is_down_when_todays_answers_are_used_up(
     open_market(db)
     monkeypatch.setattr(get_settings(), "genie_calls_per_day", 1)
     usage.record(db, make_person(db).user_id, REPLY)
-    monkeypatch.setattr(app.state, "genie_model", object(), raising=False)
+    # By hand: monkeypatch would delete the model afterwards, and the shared server needs it.
+    model_before = getattr(app.state, "genie_model", None)
+    app.state.genie_model = object()
     app.dependency_overrides[get_session] = lambda: db
     try:
         status = TestClient(app).get("/api/status").json()
     finally:
         app.dependency_overrides.clear()
+        app.state.genie_model = model_before
 
     assert (status["database"], status["genie"], status["genie_answers_left"]) == (True, False, 0)
 
